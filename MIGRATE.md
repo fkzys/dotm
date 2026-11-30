@@ -271,7 +271,7 @@ Single filenames match exactly. chezmoi's ignore patterns and dotm's patterns bo
 Map all chezmoi `executable_` and `private_` prefixes to `perms` rules:
 
 ```bash
-# perms
+# perms.tmpl
 
 # pattern                                mode  owner  group
 
