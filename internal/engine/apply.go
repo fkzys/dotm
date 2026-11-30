@@ -379,35 +379,13 @@ func (e *Engine) applySymlinks() error {
 // applyPerms loads the perms file and applies permission rules
 // to written paths.
 func (e *Engine) applyPerms(writtenPaths []string) error {
-	permsPath := filepath.Join(e.sourceDir, "perms")
-	content, err := os.ReadFile(permsPath)
+	content, found, err := e.loadPerms()
 	if err != nil {
-		if os.IsNotExist(err) {
-			// No perms file — apply default permissions to all written paths.
-			// Files were initially written with 0o600 for security;
-			// this lifts them to the previous defaults (0o644 for files,
-			// 0o755 for directories).
-			for _, p := range writtenPaths {
-				if !e.dryRun {
-					info, statErr := os.Stat(p)
-					if statErr != nil {
-						fmt.Fprintf(os.Stderr, "WARN: cannot stat %s: %v\n", p, statErr)
-						continue
-					}
-					var mode os.FileMode
-					if info.IsDir() {
-						mode = 0o755
-					} else {
-						mode = 0o644
-					}
-					if err := os.Chmod(p, mode); err != nil {
-						fmt.Fprintf(os.Stderr, "WARN: chmod %s: %v\n", p, err)
-					}
-				}
-			}
-			return nil
-		}
 		return err
+	}
+	if !found {
+		e.applyDefaultPerms(writtenPaths)
+		return nil
 	}
 
 	rules, err := perms.ParseRules(string(content))
@@ -415,10 +393,13 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 		return fmt.Errorf("perms: %w", err)
 	}
 	if len(rules) == 0 {
+		// A templated perms file can render to no rules; treat that like
+		// a missing file instead of leaving the 0o600 write mode in place.
+		e.applyDefaultPerms(writtenPaths)
 		return nil
 	}
 
-	actions := perms.ComputeActions(rules, writtenPaths, e.cfg.Dest, nil)
+	actions := perms.ComputeActions(rules, e.permTargets(rules, writtenPaths), e.cfg.Dest, nil)
 	if len(actions) == 0 {
 		return nil
 	}
@@ -432,6 +413,28 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 	}
 
 	return nil
+}
+
+// loadPerms reads perms.tmpl (preferred) or perms, rendering it as a
+// Go template so conditional rules can use prompt values.
+// found is false when neither file exists.
+func (e *Engine) loadPerms() (content []byte, found bool, err error) {
+	for _, name := range []string{"perms.tmpl", "perms"} {
+		path := filepath.Join(e.sourceDir, name)
+		if _, statErr := os.Stat(path); statErr != nil {
+			if os.IsNotExist(statErr) {
+				continue
+			}
+			return nil, false, statErr
+		}
+
+		rendered, renderErr := tmpl.RenderFile(path, e.data)
+		if renderErr != nil {
+			return nil, false, fmt.Errorf("%s: %w", name, renderErr)
+		}
+		return rendered, true, nil
+	}
+	return nil, false, nil
 }
 
 // runScripts executes lifecycle scripts defined in [[scripts]].
@@ -605,4 +608,59 @@ func isValidShell(shell string) bool {
 	}
 
 	return false
+}
+
+// applyDefaultPerms lifts written paths from the 0o600 write mode to
+// 0o644 for files and 0o755 for directories.
+func (e *Engine) applyDefaultPerms(writtenPaths []string) {
+	if e.dryRun {
+		return
+	}
+	for _, p := range writtenPaths {
+		info, err := os.Stat(p)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "WARN: cannot stat %s: %v\n", p, err)
+			continue
+		}
+		mode := os.FileMode(0o644)
+		if info.IsDir() {
+			mode = 0o755
+		}
+		if err := os.Chmod(p, mode); err != nil {
+			fmt.Fprintf(os.Stderr, "WARN: chmod %s: %v\n", p, err)
+		}
+	}
+}
+
+// permTargets returns the deployed paths plus any existing dest paths named
+// by a literal (glob-free) rule, so perms can also fix paths dotm does not
+// deploy, e.g. a directory created by a package.
+func (e *Engine) permTargets(rules []perms.PermRule, managed []string) []string {
+	seen := make(map[string]bool, len(managed))
+	targets := make([]string, 0, len(managed))
+	for _, p := range managed {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		targets = append(targets, p)
+	}
+
+	for _, r := range rules {
+		if strings.ContainsAny(r.Pattern, "*?") {
+			continue
+		}
+		p := filepath.Join(e.cfg.Dest, r.Pattern)
+		if seen[p] {
+			continue
+		}
+		info, err := os.Stat(p)
+		if err != nil || info.IsDir() != r.DirOnly {
+			continue
+		}
+		seen[p] = true
+		targets = append(targets, p)
+	}
+
+	return targets
 }

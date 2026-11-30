@@ -873,3 +873,203 @@ func TestNewLoadIgnoreError(t *testing.T) {
 		t.Errorf("error = %q, should mention ignore", err)
 	}
 }
+
+// ─── applyPerms — templated perms file ─────────────────────────────────────
+
+func TestApplyPermsTemplateConditional(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		name := "disabled"
+		if enabled {
+			name = "enabled"
+		}
+		t.Run(name, func(t *testing.T) {
+			sourceDir := t.TempDir()
+			destDir := t.TempDir()
+
+			cfgContent := `dest = "` + destDir + `"` + "\n" +
+				"[prompts]\nrestrict = { type = \"bool\", question = \"restrict?\" }\n"
+			if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			filesDir := filepath.Join(sourceDir, "files")
+			if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(filesDir, ".config", "test.conf"), []byte("content"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			permsContent := "{{ if .restrict -}}\n.config/** 0600 - -\n{{ end -}}\n"
+			if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(permsContent), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+			if err != nil {
+				t.Fatalf("load config: %v", err)
+			}
+
+			state := &prompt.State{
+				Data:         map[string]any{"restrict": enabled},
+				ScriptHashes: make(map[string]string),
+			}
+
+			eng, err := New(cfg, state, sourceDir, false)
+			if err != nil {
+				t.Fatalf("new engine: %v", err)
+			}
+
+			if err := eng.Apply(ScopeFiles); err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+
+			info, err := os.Stat(filepath.Join(destDir, ".config", "test.conf"))
+			if err != nil {
+				t.Fatalf("stat dest: %v", err)
+			}
+
+			want := os.FileMode(0o644)
+			if enabled {
+				want = 0o600
+			}
+			if got := info.Mode().Perm(); got != want {
+				t.Errorf("permissions = %04o, want %04o", got, want)
+			}
+		})
+	}
+}
+
+func TestApplyPermsTemplateInvalid(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	cfgContent := `dest = "` + destDir + `"`
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte("{{ if .broken }}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	if err := eng.applyPerms(nil); err == nil {
+		t.Fatal("expected error for malformed perms.tmpl")
+	}
+}
+
+// ─── applyPerms — literal rules on paths dotm does not deploy ──────────────
+
+func TestApplyPermsLiteralRuleTargetsExistingPath(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	cfgContent := `dest = "` + destDir + `"`
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, "etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "etc", "keep.conf"), []byte("k"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	external := filepath.Join(destDir, "opt", "news_bot")
+	if err := os.MkdirAll(external, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(external, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte("opt/news_bot/ 0700 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	if err := eng.Apply(ScopeFiles); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	info, err := os.Stat(external)
+	if err != nil {
+		t.Fatalf("stat external: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o700 {
+		t.Errorf("external dir mode = %04o, want 0700", got)
+	}
+}
+
+func TestApplyPermsGlobRuleIgnoresExistingPath(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	cfgContent := `dest = "` + destDir + `"`
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, "etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "etc", "keep.conf"), []byte("k"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	external := filepath.Join(destDir, "opt", "news_bot")
+	if err := os.MkdirAll(external, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(external, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte("opt/**/ 0700 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	if err := eng.Apply(ScopeFiles); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	info, err := os.Stat(external)
+	if err != nil {
+		t.Fatalf("stat external: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o755 {
+		t.Errorf("glob rule must not touch unmanaged path: mode = %04o, want 0755", got)
+	}
+}

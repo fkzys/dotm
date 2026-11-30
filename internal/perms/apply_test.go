@@ -824,3 +824,61 @@ func TestComputeActionsInvalidModeParsing(t *testing.T) {
 		t.Errorf("expected mode -1 for invalid mode string, got %d", actions[0].Mode)
 	}
 }
+
+// ─── ResolveUID / ResolveGID — numeric and named ids ───────────────────────
+
+func TestResolveUIDNumeric(t *testing.T) {
+	uid, err := ResolveUID("10001")
+	if err != nil {
+		t.Fatalf("ResolveUID: %v", err)
+	}
+	assertEqual(t, "uid", uid, 10001)
+}
+
+func TestResolveGIDNumeric(t *testing.T) {
+	gid, err := ResolveGID("10001")
+	if err != nil {
+		t.Fatalf("ResolveGID: %v", err)
+	}
+	assertEqual(t, "gid", gid, 10001)
+}
+
+func TestResolveUIDNamed(t *testing.T) {
+	if _, err := user.Lookup("root"); err != nil {
+		t.Skip("no root user in this environment")
+	}
+	uid, err := ResolveUID("root")
+	if err != nil {
+		t.Fatalf("ResolveUID: %v", err)
+	}
+	assertEqual(t, "uid", uid, 0)
+}
+
+func TestResolveGIDNamed(t *testing.T) {
+	if _, err := user.LookupGroup("root"); err != nil {
+		t.Skip("no root group in this environment")
+	}
+	gid, err := ResolveGID("root")
+	if err != nil {
+		t.Fatalf("ResolveGID: %v", err)
+	}
+	assertEqual(t, "gid", gid, 0)
+}
+
+func TestResolveUIDUnknownName(t *testing.T) {
+	if _, err := ResolveUID("dotm-no-such-user-xyz"); err == nil {
+		t.Fatal("expected error for unknown user")
+	}
+}
+
+func TestResolveGIDUnknownName(t *testing.T) {
+	if _, err := ResolveGID("dotm-no-such-group-xyz"); err == nil {
+		t.Fatal("expected error for unknown group")
+	}
+}
+
+func TestResolveUIDNegative(t *testing.T) {
+	if _, err := ResolveUID("-5"); err == nil {
+		t.Fatal("expected error for negative uid")
+	}
+}

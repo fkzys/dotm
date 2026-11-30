@@ -139,31 +139,21 @@ func ApplyActions(actions []PermAction, dryRun bool) (bool, []string) {
 			gid := -1
 
 			if a.Owner != "" {
-				u, err := user.Lookup(a.Owner)
+				id, err := ResolveUID(a.Owner)
 				if err != nil {
 					errors = append(errors, fmt.Sprintf("chown %s:%s %s: %v", a.Owner, a.Group, a.Path, err))
 					continue
 				}
-				if parsed, err := strconv.Atoi(u.Uid); err == nil {
-					uid = parsed
-				} else {
-					errors = append(errors, fmt.Sprintf("chown %s:%s %s: invalid uid %q", a.Owner, a.Group, a.Path, u.Uid))
-					continue
-				}
+				uid = id
 			}
 
 			if a.Group != "" {
-				g, err := user.LookupGroup(a.Group)
+				id, err := ResolveGID(a.Group)
 				if err != nil {
 					errors = append(errors, fmt.Sprintf("chown %s:%s %s: %v", a.Owner, a.Group, a.Path, err))
 					continue
 				}
-				if parsed, err := strconv.Atoi(g.Gid); err == nil {
-					gid = parsed
-				} else {
-					errors = append(errors, fmt.Sprintf("chown %s:%s %s: invalid gid %q", a.Owner, a.Group, a.Path, g.Gid))
-					continue
-				}
+				gid = id
 			}
 
 			if err := os.Chown(a.Path, uid, gid); err != nil {
@@ -181,4 +171,46 @@ func isDir(path string) bool {
 		return false
 	}
 	return info.IsDir()
+}
+
+// ResolveUID resolves an owner field to a numeric uid.
+// A decimal number is used as-is; anything else is looked up as a user name.
+func ResolveUID(owner string) (int, error) {
+	if n, err := strconv.Atoi(owner); err == nil {
+		if n < 0 {
+			return 0, fmt.Errorf("invalid uid %q", owner)
+		}
+		return n, nil
+	}
+
+	u, err := user.Lookup(owner)
+	if err != nil {
+		return 0, err
+	}
+	parsed, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return 0, fmt.Errorf("invalid uid %q for user %q", u.Uid, owner)
+	}
+	return parsed, nil
+}
+
+// ResolveGID resolves a group field to a numeric gid.
+// A decimal number is used as-is; anything else is looked up as a group name.
+func ResolveGID(group string) (int, error) {
+	if n, err := strconv.Atoi(group); err == nil {
+		if n < 0 {
+			return 0, fmt.Errorf("invalid gid %q", group)
+		}
+		return n, nil
+	}
+
+	g, err := user.LookupGroup(group)
+	if err != nil {
+		return 0, err
+	}
+	parsed, err := strconv.Atoi(g.Gid)
+	if err != nil {
+		return 0, fmt.Errorf("invalid gid %q for group %q", g.Gid, group)
+	}
+	return parsed, nil
 }
