@@ -52,7 +52,7 @@ and services with zero hardcoded package managers or init systems.
 
 **apply**
 :   By default, walk **files/**, render templates, write to **dest**, create
-    symlinks, apply permissions from the **perms** file, and run lifecycle
+    symlinks, apply permissions from the **perms.tmpl** file, and run lifecycle
     scripts. Records a manifest for orphan detection.
 
     When scope words are given, operate only on the specified targets:
@@ -227,7 +227,8 @@ Patterns are matched against paths relative to **files/**. Supports
 
 ## Permissions
 
-The **perms** file defines permission rules for deployed files:
+The **perms.tmpl** file (rendered as template) defines permission
+rules for deployed files:
 
 ```bash
 # pattern              mode   owner  group
@@ -239,12 +240,13 @@ etc/security/          0700   root   root
 Trailing **/** matches directories only. No trailing **/** matches files
 only. **-** means don't change that attribute. Last matching rule wins.
 
-If no **perms** file exists, all deployed files receive default **0644**
+Owner and group accept a name or a numeric id. If no **perms.tmpl**
+file exists, all deployed files receive default **0644**
 permissions and directories receive **0755** after write. Files are
 initially written with **0600** to prevent a window where sensitive
 files are world-readable, then lifted to the defaults once the apply
-completes. Add a **perms** file to override these defaults for specific
-paths.
+completes. Add a **perms.tmpl** file to override these defaults for
+specific paths.
 
 ## Package and service management
 

@@ -18,7 +18,7 @@ Files ending in `.tmpl` are rendered as Go templates, with the suffix stripped i
 │   │       ├── config.jsonc
 │   │       └── style.css.tmpl
 │   ├── .zshrc.tmpl
-├── perms / perms.tmpl  # optional
+├── perms.tmpl          # optional
 ├── ignore.tmpl         # optional
 └── scripts/            # optional lifecycle scripts
     └── reload.sh
@@ -57,7 +57,7 @@ sops() {
 │   │   └── pacman.conf
 │   ├── root/
 │   │   └── .zshrc
-├── perms / perms.tmpl  # optional
+├── perms.tmpl          # optional
 ├── ignore.tmpl         # optional
 └── scripts/            # optional lifecycle scripts
     └── reload.sh
@@ -169,7 +169,7 @@ Patterns are matched against paths relative to `files/`. Supports `*`, `?`, `**`
 
 ## Permission management
 
-The `perms` file sets mode, owner, and group on deployed files:
+The `perms.tmpl` file sets mode, owner, and group on deployed files:
 
 ```bash
 # pattern              mode   owner  group
@@ -194,7 +194,7 @@ Directory rules (trailing `/`) only match directories; file rules only match fil
 
 Owner and group accept either a name (`root`, `polkitd`) or a numeric id (`10001`), so a service account without a passwd entry can still be referenced.
 
-`perms` and `perms.tmpl` are rendered as Go templates before parsing, so rules can be conditional like `ignore.tmpl`. `perms.tmpl` is preferred when both exist:
+`perms.tmpl` is rendered as a Go template before parsing, so rules can be conditional like `ignore.tmpl`:
 
 ```
 {{ if not .nvidia -}}
@@ -206,10 +206,10 @@ opt/news_bot/                  0700  10001  10001
 
 Rules whose pattern contains no glob characters (`*`, `?`) also apply to an **existing** path under `dest` that dotm does not deploy itself — for example a directory created by a package. Glob rules only ever touch deployed paths.
 
-If no `perms` file exists, all deployed files receive default `0o644` permissions and directories receive `0o755` after write.\
-The same defaults apply when a templated `perms` file renders to zero rules.\
+If no `perms.tmpl` file exists, all deployed files receive default `0o644` permissions and directories receive `0o755` after write.\
+The same defaults apply when `perms.tmpl` renders to zero rules.\
 Files are initially written with `0o600` to prevent a window where sensitive files are world-readable, then lifted to the defaults once the apply completes.\
-Add a `perms` file to override these defaults for specific paths.
+Add a `perms.tmpl` file to override these defaults for specific paths.
 
 This is the primary reason dotm exists as a separate tool — managing `/etc` permissions correctly matters, and encoding `0640 root:polkitd` in a filename is not a serious approach.
 

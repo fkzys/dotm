@@ -49,7 +49,7 @@ Re\-run to re\-answer prompts.
 \f[B]apply\f[R]
 By default, walk \f[B]files/\f[R], render templates, write to
 \f[B]dest\f[R], create symlinks, apply permissions from the
-\f[B]perms\f[R] file, and run lifecycle scripts.
+\f[B]perms.tmpl\f[R] file, and run lifecycle scripts.
 Records a manifest for orphan detection.
 .RS
 .PP
@@ -254,7 +254,8 @@ glob patterns) controls which files are skipped during apply and status.
 Patterns are matched against paths relative to \f[B]files/\f[R].
 Supports \f[B]*\f[R], \f[B]?\f[R], \f[B]**\f[R].
 .SS Permissions
-The \f[B]perms\f[R] file defines permission rules for deployed files:
+The \f[B]perms.tmpl\f[R] file (rendered as template) defines permission
+rules for deployed files:
 .IP
 .EX
 \f[I]# pattern              mode   owner  group\f[R]
@@ -268,13 +269,14 @@ No trailing \f[B]/\f[R] matches files only.
 \f[B]\-\f[R] means don\[cq]t change that attribute.
 Last matching rule wins.
 .PP
-If no \f[B]perms\f[R] file exists, all deployed files receive default
-\f[B]0644\f[R] permissions and directories receive \f[B]0755\f[R] after
-write.
+Owner and group accept a name or a numeric id.
+If no \f[B]perms.tmpl\f[R] file exists, all deployed files receive
+default \f[B]0644\f[R] permissions and directories receive
+\f[B]0755\f[R] after write.
 Files are initially written with \f[B]0600\f[R] to prevent a window
 where sensitive files are world\-readable, then lifted to the defaults
 once the apply completes.
-Add a \f[B]perms\f[R] file to override these defaults for specific
+Add a \f[B]perms.tmpl\f[R] file to override these defaults for specific
 paths.
 .SS Package and service management
 Packages and services are managed via declarative \f[B]managers\f[R].

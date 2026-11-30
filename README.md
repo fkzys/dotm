@@ -15,7 +15,7 @@ dotm apply
   2. Render .tmpl templates with Go template engine
   3. Write to dest (skip unchanged files)
   4. Create symlinks from [symlinks] map
-  5. Apply permission rules from perms file
+  5. Apply permission rules from perms.tmpl
   6. Run lifecycle scripts
   7. Record manifest for orphan tracking
 ```

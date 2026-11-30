@@ -376,7 +376,7 @@ func (e *Engine) applySymlinks() error {
 	return nil
 }
 
-// applyPerms loads the perms file and applies permission rules
+// applyPerms loads perms.tmpl and applies permission rules
 // to written paths.
 func (e *Engine) applyPerms(writtenPaths []string) error {
 	content, found, err := e.loadPerms()
@@ -390,11 +390,11 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 
 	rules, err := perms.ParseRules(string(content))
 	if err != nil {
-		return fmt.Errorf("perms: %w", err)
+		return fmt.Errorf("perms.tmpl: %w", err)
 	}
 	if len(rules) == 0 {
-		// A templated perms file can render to no rules; treat that like
-		// a missing file instead of leaving the 0o600 write mode in place.
+		// perms.tmpl can render to no rules; treat that like a missing
+		// file instead of leaving the 0o600 write mode in place.
 		e.applyDefaultPerms(writtenPaths)
 		return nil
 	}
@@ -415,26 +415,22 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 	return nil
 }
 
-// loadPerms reads perms.tmpl (preferred) or perms, rendering it as a
-// Go template so conditional rules can use prompt values.
-// found is false when neither file exists.
+// loadPerms reads and renders perms.tmpl as a Go template so conditional
+// rules can use prompt values. found is false when the file does not exist.
 func (e *Engine) loadPerms() (content []byte, found bool, err error) {
-	for _, name := range []string{"perms.tmpl", "perms"} {
-		path := filepath.Join(e.sourceDir, name)
-		if _, statErr := os.Stat(path); statErr != nil {
-			if os.IsNotExist(statErr) {
-				continue
-			}
-			return nil, false, statErr
+	path := filepath.Join(e.sourceDir, "perms.tmpl")
+	if _, statErr := os.Stat(path); statErr != nil {
+		if os.IsNotExist(statErr) {
+			return nil, false, nil
 		}
-
-		rendered, renderErr := tmpl.RenderFile(path, e.data)
-		if renderErr != nil {
-			return nil, false, fmt.Errorf("%s: %w", name, renderErr)
-		}
-		return rendered, true, nil
+		return nil, false, statErr
 	}
-	return nil, false, nil
+
+	rendered, renderErr := tmpl.RenderFile(path, e.data)
+	if renderErr != nil {
+		return nil, false, fmt.Errorf("perms.tmpl: %w", renderErr)
+	}
+	return rendered, true, nil
 }
 
 // runScripts executes lifecycle scripts defined in [[scripts]].

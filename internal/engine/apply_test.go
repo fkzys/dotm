@@ -99,7 +99,7 @@ func TestIsValidShellAbsolutePath(t *testing.T) {
 	}
 }
 
-// ─── applyPerms fallback (no perms file → default 0o644) ────────────────────
+// ─── applyPerms fallback (no perms.tmpl → default 0o644) ────────────────────
 
 func TestApplyPermsFallback(t *testing.T) {
 	sourceDir := t.TempDir()
@@ -120,7 +120,7 @@ func TestApplyPermsFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Do NOT create a perms file.
+	// Do NOT create a perms.tmpl file.
 	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
 	if err != nil {
 		t.Fatalf("load config: %v", err)
@@ -176,9 +176,9 @@ func TestApplyPermsFallbackDoesNotOverrideExplicitPerms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create a perms file that sets 0o600.
+	// Create a perms.tmpl file that sets 0o600.
 	permsContent := `.config/** 0600 - -` + "\n"
-	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte(permsContent), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(permsContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,7 +208,7 @@ func TestApplyPermsFallbackDoesNotOverrideExplicitPerms(t *testing.T) {
 		t.Fatalf("stat dest: %v", err)
 	}
 
-	// Explicit perms file should override the 0o644 fallback.
+	// Explicit perms.tmpl should override the 0o644 fallback.
 	got := info.Mode().Perm()
 	want := os.FileMode(0o600)
 	if got != want {
@@ -235,7 +235,7 @@ func TestApplyPermsFallbackDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// No perms file.
+	// No perms.tmpl file.
 	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
 	if err != nil {
 		t.Fatalf("load config: %v", err)
@@ -313,7 +313,7 @@ func TestWalkAndWriteInitialPermissions(t *testing.T) {
 		t.Errorf("permissions before applyPerms = %04o, want %04o", got, want)
 	}
 
-	// Now call applyPerms — it should lift to 0o644 (no perms file).
+	// Now call applyPerms — it should lift to 0o644 (no perms.tmpl file).
 	if err := eng.applyPerms(written); err != nil {
 		t.Fatalf("applyPerms: %v", err)
 	}
@@ -575,8 +575,8 @@ func TestApplyPermsInvalidPermsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create invalid perms file.
-	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte("invalid perms content"), 0o644); err != nil {
+	// Create invalid perms.tmpl file.
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte("invalid perms content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -595,10 +595,10 @@ func TestApplyPermsInvalidPermsFile(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Apply should fail due to invalid perms file.
+	// Apply should fail due to invalid perms.tmpl file.
 	err = eng.Apply(ScopeFiles)
 	if err == nil {
-		t.Fatal("expected error for invalid perms file")
+		t.Fatal("expected error for invalid perms.tmpl file")
 	}
 	if !strings.Contains(err.Error(), "perms") {
 		t.Errorf("error = %q, should mention perms", err)
@@ -624,9 +624,9 @@ func TestApplyPermsDryRunWithPermsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create perms file.
+	// Create perms.tmpl file.
 	permsContent := `.config/** 0600 - -` + "\n"
-	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte(permsContent), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(permsContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -995,7 +995,7 @@ func TestApplyPermsLiteralRuleTargetsExistingPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte("opt/news_bot/ 0700 - -\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte("opt/news_bot/ 0700 - -\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1047,7 +1047,7 @@ func TestApplyPermsGlobRuleIgnoresExistingPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte("opt/**/ 0700 - -\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte("opt/**/ 0700 - -\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1071,5 +1071,51 @@ func TestApplyPermsGlobRuleIgnoresExistingPath(t *testing.T) {
 	}
 	if got := info.Mode().Perm(); got != 0o755 {
 		t.Errorf("glob rule must not touch unmanaged path: mode = %04o, want 0755", got)
+	}
+}
+
+// ─── applyPerms — a plain perms file is not read ───────────────────────────
+
+func TestApplyPermsPlainFileIgnored(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	cfgContent := `dest = "` + destDir + `"`
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, ".config", "test.conf"), []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms"), []byte(".config/** 0600 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	if err := eng.Apply(ScopeFiles); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	info, err := os.Stat(filepath.Join(destDir, ".config", "test.conf"))
+	if err != nil {
+		t.Fatalf("stat dest: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o644 {
+		t.Errorf("plain perms must be ignored: mode = %04o, want 0644", got)
 	}
 }
