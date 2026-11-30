@@ -11,7 +11,7 @@
 // Package manifest tracks installed packages and enabled services.
 // It shares the same state file as prompt data — the state file
 // contains data (prompts), script_hashes, manifest (files/dirs/symlinks),
-// and now pkg_manifest (packages/services).
+// and pkg_manifest (packages/services).
 package manifest
 
 import (
@@ -97,7 +97,6 @@ func Load(configDir string) (*PkgManifest, error) {
 		return m, fmt.Errorf("parse state %s: %w", path, err)
 	}
 
-	// Extract pkg_manifest section if present.
 	if pmRaw, ok := raw["pkg_manifest"]; ok {
 		pm, ok := pmRaw.(map[string]any)
 		if !ok {
@@ -187,7 +186,6 @@ func Save(configDir string, m *PkgManifest) error {
 		return err
 	}
 
-	// Read existing state.
 	var raw map[string]any
 	if _, err := os.Stat(path); err == nil {
 		if _, err := toml.DecodeFile(path, &raw); err != nil {
@@ -197,7 +195,6 @@ func Save(configDir string, m *PkgManifest) error {
 		raw = make(map[string]any)
 	}
 
-	// Build pkg_manifest section.
 	pmRaw := make(map[string]any)
 	if len(m.Services) > 0 {
 		pmRaw["services"] = m.Services
@@ -212,7 +209,6 @@ func Save(configDir string, m *PkgManifest) error {
 		delete(raw, "pkg_manifest")
 	}
 
-	// Write atomically.
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, "state-*.tmp")
 	if err != nil {

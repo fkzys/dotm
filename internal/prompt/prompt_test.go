@@ -258,7 +258,6 @@ func TestResolveBoolRetryInvalidInput(t *testing.T) {
 	}
 	state := &State{Data: make(map[string]any)}
 
-	// First line invalid, second line valid.
 	input := strings.NewReader("maybe\ny\n")
 	output := &bytes.Buffer{}
 
@@ -272,7 +271,6 @@ func TestResolveBoolRetryInvalidInput(t *testing.T) {
 	if state.Data["gpu"] != true {
 		t.Errorf("expected gpu=true, got %v", state.Data["gpu"])
 	}
-	// Should have printed retry message.
 	if !strings.Contains(output.String(), "please answer y or n") {
 		t.Error("expected retry message in output")
 	}
@@ -395,7 +393,6 @@ func TestLoadStateEmptySourceDir(t *testing.T) {
 }
 
 func TestSaveAndLoadStateRoundTrip(t *testing.T) {
-	// Use a real source dir that LoadState can hash.
 	sourceDir := t.TempDir()
 
 	orig := &State{
@@ -408,7 +405,6 @@ func TestSaveAndLoadStateRoundTrip(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 
-	// Load the state back.
 	loaded, err := LoadState(sourceDir)
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
@@ -460,7 +456,6 @@ func TestSaveStateAtomic(t *testing.T) {
 }
 
 func TestLoadStateNoExistingState(t *testing.T) {
-	// Test that LoadState returns empty state for dirs with no state file.
 	sourceDir := t.TempDir()
 
 	s, err := LoadState(sourceDir)
@@ -504,7 +499,6 @@ func TestBuildData(t *testing.T) {
 
 func TestBuildDataInvalidSourceDir(t *testing.T) {
 	s := &State{Data: map[string]any{}}
-	// Test with a very long path that might cause issues.
 	// Note: NUL bytes don't always error in Go, so we test with empty string.
 	_, err := BuildData(s, "")
 	// Empty string is valid (becomes current dir), so we just verify no crash.
@@ -653,7 +647,6 @@ func TestBuildDataUsernameFallback(t *testing.T) {
 		ScriptHashes: make(map[string]string),
 	}
 
-	// Clear USER and LOGNAME env vars.
 	t.Setenv("USER", "")
 	t.Setenv("LOGNAME", "")
 
@@ -675,7 +668,6 @@ func TestFormatStateFileError(t *testing.T) {
 	// On Linux, empty string is valid (current dir), so test won't error.
 	// Just verify no panic.
 	result := FormatStateFile("")
-	// Result should be non-empty (either path or "~" or full path).
 	if result == "" {
 		t.Error("FormatStateFile should not return empty string")
 	}
@@ -686,7 +678,6 @@ func TestFormatStateFileError(t *testing.T) {
 func TestLoadStateCorruptedTOML(t *testing.T) {
 	sourceDir := t.TempDir()
 
-	// Write corrupted TOML to state file.
 	path, err := stateFile(sourceDir)
 	if err != nil {
 		t.Fatalf("stateFile: %v", err)

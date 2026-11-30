@@ -27,7 +27,6 @@ type Config struct {
 	Symlinks map[string]string       `toml:"symlinks"`
 	Scripts  []ScriptConfig          `toml:"scripts"`
 
-	// Package/service management (from pkgm).
 	Managers map[string]ManagerConfig `toml:"managers"`
 	Groups   map[string]GroupConfig
 
@@ -106,7 +105,6 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 
-	// Parse managers.
 	if rawManagers, ok := raw["managers"]; ok {
 		mm, ok := rawManagers.(map[string]any)
 		if !ok {
@@ -143,7 +141,6 @@ func Load(path string) (*Config, error) {
 		"dest": true, "shell": true, "symlinks": true, "scripts": true,
 	}
 
-	// Collect group names in TOML order from meta.Keys()
 	for _, key := range meta.Keys() {
 		keyStr := key.String()
 		if reservedKeys[keyStr] {
@@ -163,12 +160,10 @@ func Load(path string) (*Config, error) {
 
 	cfg.Dest = expandHome(cfg.Dest)
 
-	// Default shell to bash if not specified.
 	if cfg.Shell == "" {
 		cfg.Shell = "bash"
 	}
 
-	// Resolve packages and services once during load.
 	cfg.resolvePackagesAndServices()
 
 	if err := cfg.validate(); err != nil {
@@ -178,7 +173,6 @@ func Load(path string) (*Config, error) {
 	return cfg, nil
 }
 
-// decodeStructFields decodes dest, shell, symlinks, scripts from raw map.
 func decodeStructFields(raw map[string]any, cfg *Config) error {
 	if v, ok := raw["dest"]; ok {
 		if s, ok := v.(string); ok {
@@ -214,7 +208,7 @@ func decodeStructFields(raw map[string]any, cfg *Config) error {
 		default:
 			return fmt.Errorf("scripts must be an array")
 		}
-		for i, m := range items {
+		for _, m := range items {
 			sc := ScriptConfig{Trigger: "always"}
 			if s, ok := m["path"].(string); ok {
 				sc.Path = s
@@ -226,7 +220,6 @@ func decodeStructFields(raw map[string]any, cfg *Config) error {
 				sc.Trigger = s
 			}
 			cfg.Scripts = append(cfg.Scripts, sc)
-			_ = i // i used for error reporting if needed
 		}
 	}
 	if v, ok := raw["prompts"]; ok {
@@ -260,7 +253,6 @@ func parseGroup(val any) (*GroupConfig, error) {
 
 	g := &GroupConfig{}
 
-	// Parse packages.
 	if rawPkgs, ok := m["packages"]; ok {
 		arr, ok := rawPkgs.([]any)
 		if !ok {
@@ -280,7 +272,6 @@ func parseGroup(val any) (*GroupConfig, error) {
 		}
 	}
 
-	// Parse services.
 	if rawSvcs, ok := m["services"]; ok {
 		arr, ok := rawSvcs.([]any)
 		if !ok {
@@ -300,7 +291,6 @@ func parseGroup(val any) (*GroupConfig, error) {
 		}
 	}
 
-	// Reject unknown keys in group sections.
 	for key := range m {
 		if key != "packages" && key != "services" {
 			return nil, fmt.Errorf("unknown key %q (expected 'packages' or 'services')", key)
@@ -341,13 +331,11 @@ func (c *Config) validate() error {
 		}
 	}
 
-	// Validate managers.
 	for name, mgr := range c.Managers {
 		if mgr.Check == "" {
 			return fmt.Errorf("managers.%s: check command is required", name)
 		}
 	}
-	// Validate that groups reference known managers with required commands.
 	for name, group := range c.Groups {
 		mgr, ok := c.Managers[name]
 		if !ok {
@@ -383,7 +371,6 @@ func (c *Config) orderedGroupNames() []string {
 	return names
 }
 
-// resolvePackagesAndServices computes resolved packages and services once.
 func (c *Config) resolvePackagesAndServices() {
 	names := c.orderedGroupNames()
 

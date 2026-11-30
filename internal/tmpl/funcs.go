@@ -24,12 +24,12 @@ import (
 // FuncMap returns the custom template functions available in all templates.
 func FuncMap() template.FuncMap {
 	return template.FuncMap{
-		"output":  fnOutput,
+		"output":   fnOutput,
 		"fromYaml": fnFromYaml,
 		"joinPath": filepath.Join,
-		"hasKey":  fnHasKey,
-		"replace": fnReplace,
-		"default": fnDefault,
+		"hasKey":   fnHasKey,
+		"replace":  fnReplace,
+		"default":  fnDefault,
 	}
 }
 

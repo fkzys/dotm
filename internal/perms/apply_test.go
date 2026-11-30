@@ -510,7 +510,6 @@ func TestFullPipeline(t *testing.T) {
 	skipIfNotRoot(t)
 	root := t.TempDir()
 
-	// Build tree.
 	dirs := []string{
 		"etc", "etc/security", "etc/polkit-1", "etc/polkit-1/rules.d",
 		"etc/systemd", "etc/systemd/network", "efi", "efi/loader", "root",
@@ -570,7 +569,6 @@ etc/polkit-1/rules.d/**   0640  root  root
 
 	mode := func(rel string) int { return fileMode(t, filepath.Join(root, rel)) }
 
-	// Directories.
 	assertEqual(t, "etc", mode("etc"), 0o755)
 	assertEqual(t, "etc/security", mode("etc/security"), 0o700)
 	assertEqual(t, "etc/polkit-1", mode("etc/polkit-1"), 0o755)
@@ -578,21 +576,16 @@ etc/polkit-1/rules.d/**   0640  root  root
 	assertEqual(t, "root", mode("root"), 0o700)
 	assertEqual(t, "efi", mode("efi"), 0o755)
 
-	// Regular files.
 	assertEqual(t, "pacman", mode("etc/pacman.conf"), 0o644)
 	assertEqual(t, "mkinitcpio", mode("etc/mkinitcpio.conf"), 0o644)
 	assertEqual(t, "coredump", mode("etc/systemd/coredump.conf"), 0o644)
 
-	// Sensitive.
 	assertEqual(t, "faillock", mode("etc/security/faillock.conf"), 0o600)
 
-	// Polkit.
 	assertEqual(t, "polkit", mode("etc/polkit-1/rules.d/99-sing-box.rules"), 0o640)
 
-	// Executable.
 	assertEqual(t, "loader", mode("efi/loader/loader.conf"), 0o755)
 
-	// Root home.
 	assertEqual(t, "zshrc", mode("root/.zshrc"), 0o600)
 }
 
@@ -619,7 +612,6 @@ func TestFullPipelineIdempotent(t *testing.T) {
 
 	rules, _ := ParseRules("etc/**/ 0755 root root\netc/** 0644 root root\n")
 
-	// First apply.
 	actions := ComputeActions(rules, managed, root, nil)
 	ApplyActions(actions, false)
 
@@ -628,7 +620,6 @@ func TestFullPipelineIdempotent(t *testing.T) {
 		state1[p] = fileMode(t, p)
 	}
 
-	// Second apply.
 	actions = ComputeActions(rules, managed, root, nil)
 	ApplyActions(actions, false)
 
@@ -723,7 +714,6 @@ func TestComputeActionsWithRealIsDir(t *testing.T) {
 	// Use nil isDirFunc to trigger real isDir.
 	actions := ComputeActions(rules, managed, dir, nil)
 
-	// Should have action for the file.
 	if len(actions) != 1 {
 		t.Errorf("expected 1 action, got %d", len(actions))
 	}
@@ -738,7 +728,6 @@ func TestApplyDryRunOutput(t *testing.T) {
 		{Path: "/some/other.conf", Mode: -1, Owner: "-", Group: "root"},
 	}
 
-	// Capture output.
 	oldStdout := os.Stdout
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -756,14 +745,12 @@ func TestApplyDryRunOutput(t *testing.T) {
 		t.Fatalf("dry run should succeed: %v", errs)
 	}
 
-	// Read captured output.
 	var buf bytes.Buffer
 	if _, err := buf.ReadFrom(r); err != nil {
 		t.Fatalf("buf.ReadFrom: %v", err)
 	}
 	output := buf.String()
 
-	// Verify output contains expected values.
 	if !strings.Contains(output, "0644") {
 		t.Error("expected mode 0644 in dry run output")
 	}

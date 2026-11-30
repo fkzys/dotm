@@ -80,7 +80,6 @@ func TestApplySymlinksSkipsIfCorrect(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Should not error or change anything.
 	if err := eng.applySymlinks(); err != nil {
 		t.Fatalf("applySymlinks: %v", err)
 	}
@@ -398,7 +397,6 @@ func TestDiffIgnoredFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create ignore.tmpl.
 	if err := os.WriteFile(filepath.Join(sourceDir, "ignore.tmpl"), []byte("*.secret\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +658,6 @@ func TestApplyFullCycle(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create files.
 	filesDir := filepath.Join(sourceDir, "files", ".config")
 	if err := os.MkdirAll(filesDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -669,7 +666,6 @@ func TestApplyFullCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create symlink.
 	linkTarget := filepath.Join(sourceDir, "target")
 	if err := os.WriteFile(linkTarget, []byte("target data"), 0o644); err != nil {
 		t.Fatal(err)
@@ -694,7 +690,6 @@ func TestApplyFullCycle(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 
-	// Verify file.
 	destPath := filepath.Join(destDir, ".config", "app.conf")
 	data, err := os.ReadFile(destPath)
 	if err != nil {
@@ -704,13 +699,11 @@ func TestApplyFullCycle(t *testing.T) {
 		t.Errorf("content = %q, want 'setting=value'", data)
 	}
 
-	// Verify symlink.
 	linkPath := filepath.Join(destDir, "mylink")
 	if _, err := os.Readlink(linkPath); err != nil {
 		t.Errorf("expected symlink to exist, got %v", err)
 	}
 
-	// Verify manifest.
 	if len(state.Manifest.Files) != 1 {
 		t.Errorf("expected 1 file in manifest, got %d", len(state.Manifest.Files))
 	}
@@ -883,7 +876,6 @@ func TestStatusIgnoresFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create ignore.tmpl.
 	if err := os.WriteFile(filepath.Join(sourceDir, "ignore.tmpl"), []byte("*.secret\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -933,7 +925,6 @@ func TestApplyDryRunWithSymlinks(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Should not error, just print.
 	if err := eng.Apply(ScopeFiles); err != nil {
 		t.Fatalf("Apply dry run: %v", err)
 	}
@@ -997,7 +988,6 @@ func TestApplyFullCycleWithPackages(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create files.
 	filesDir := filepath.Join(sourceDir, "files", ".config")
 	if err := os.MkdirAll(filesDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -1006,13 +996,11 @@ func TestApplyFullCycleWithPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create mock check script (returns 0 = installed).
 	checkScript := filepath.Join(sourceDir, "check.sh")
 	if err := os.WriteFile(checkScript, []byte("#!/bin/bash\nexit 0"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create dotm.toml with packages.
 	tomlContent := `
 dest = "` + destDir + `"
 shell = "bash"
@@ -1051,13 +1039,11 @@ packages = ["git"]
 		t.Fatalf("Apply: %v", err)
 	}
 
-	// Verify file was created.
 	destPath := filepath.Join(destDir, ".config", "app.conf")
 	if _, err := os.Stat(destPath); err != nil {
 		t.Errorf("expected file to exist, got %v", err)
 	}
 
-	// Verify manifest saved.
 	if len(state.Manifest.Files) != 1 {
 		t.Errorf("expected 1 file in manifest, got %d", len(state.Manifest.Files))
 	}
@@ -1067,7 +1053,6 @@ func TestApplyDryRunWithPackages(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create files (same as full cycle test).
 	filesDir := filepath.Join(sourceDir, "files", ".config")
 	if err := os.MkdirAll(filesDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -1115,7 +1100,6 @@ packages = ["new-pkg"]
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Should not error, just print dry run messages.
 	if err := eng.Apply(ScopeAll); err != nil {
 		t.Fatalf("Apply dry run: %v", err)
 	}
@@ -1181,7 +1165,6 @@ services = ["sshd"]
 		t.Fatalf("Apply: %v", err)
 	}
 
-	// Verify the enable script was executed.
 	if _, err := os.Stat(sentinel); err != nil {
 		t.Error("expected sentinel file to be created by enable script")
 	}
@@ -1260,7 +1243,6 @@ func TestDiffVerbose(t *testing.T) {
 		}
 	})
 
-	// Verify diff output contains both old and new content.
 	if !strings.Contains(output, "old content") || !strings.Contains(output, "new content") {
 		t.Errorf("expected diff output to contain both old and new content, got: %s", output)
 	}
@@ -1299,7 +1281,6 @@ func TestPrintReportColorOutput(t *testing.T) {
 		t.Error("PrintReport should not emit ANSI codes when not in a terminal")
 	}
 
-	// Should contain status labels.
 	if !strings.Contains(output, "modified") {
 		t.Error("expected 'modified' in output")
 	}

@@ -53,7 +53,6 @@ func TestDiffPackagesRemove(t *testing.T) {
 		t.Fatal(err)
 	} // installed
 
-	// Save a manifest with an old package.
 	prevPkgs := &manifest.PkgManifest{
 		Packages: []manifest.PackageEntry{{Name: "old-pkg", Manager: "mock"}},
 	}
@@ -172,11 +171,10 @@ packages = ["new-pkg"]
 	}
 
 	output := captureStdout(func() {
-		pkgEntries, errs := eng.applyPackages(true)
+		_, errs := eng.applyPackages(true)
 		if len(errs) > 0 {
 			t.Errorf("applyPackages errors: %v", errs)
 		}
-		_ = pkgEntries
 	})
 
 	if !strings.Contains(output, "[DRY RUN]") || !strings.Contains(output, "new-pkg") {
@@ -230,12 +228,10 @@ func TestApplyPackagesRemoveObsolete(t *testing.T) {
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStdout(func() {
-		pkgEntries, errs := eng.applyPackages(false)
+		_, errs := eng.applyPackages(false)
 		if len(errs) > 0 {
 			t.Errorf("applyPackages errors: %v", errs)
 		}
-		// Should return empty packages (old removed), no desired packages.
-		_ = pkgEntries
 	})
 
 	if !strings.Contains(output, "Removed") || !strings.Contains(output, "old-pkg") {
@@ -268,11 +264,10 @@ func TestApplyPackagesRemoveObsoleteDryRun(t *testing.T) {
 	}
 
 	output := captureStdout(func() {
-		pkgEntries, errs := eng.applyPackages(true)
+		_, errs := eng.applyPackages(true)
 		if len(errs) > 0 {
 			t.Errorf("applyPackages errors: %v", errs)
 		}
-		_ = pkgEntries
 	})
 
 	if !strings.Contains(output, "[DRY RUN]") || !strings.Contains(output, "old-pkg") {
@@ -305,11 +300,10 @@ services = ["new-svc"]
 	}
 
 	output := captureStdout(func() {
-		svcEntries, errs := eng.applyServices(true)
+		_, errs := eng.applyServices(true)
 		if len(errs) > 0 {
 			t.Errorf("applyServices errors: %v", errs)
 		}
-		_ = svcEntries
 	})
 
 	if !strings.Contains(output, "[DRY RUN]") || !strings.Contains(output, "new-svc") {
@@ -363,11 +357,10 @@ func TestApplyServicesDisableObsolete(t *testing.T) {
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStdout(func() {
-		svcEntries, errs := eng.applyServices(false)
+		_, errs := eng.applyServices(false)
 		if len(errs) > 0 {
 			t.Errorf("applyServices errors: %v", errs)
 		}
-		_ = svcEntries
 	})
 
 	if !strings.Contains(output, "Disabled") || !strings.Contains(output, "old-svc") {
@@ -400,11 +393,10 @@ func TestApplyServicesDisableObsoleteDryRun(t *testing.T) {
 	}
 
 	output := captureStdout(func() {
-		svcEntries, errs := eng.applyServices(true)
+		_, errs := eng.applyServices(true)
 		if len(errs) > 0 {
 			t.Errorf("applyServices errors: %v", errs)
 		}
-		_ = svcEntries
 	})
 
 	if !strings.Contains(output, "[DRY RUN]") || !strings.Contains(output, "old-svc") {
@@ -524,7 +516,6 @@ func TestRenderCachedCaches(t *testing.T) {
 		t.Errorf("cached results should match: %q != %q", result1, result2)
 	}
 
-	// Verify cache is populated.
 	if len(eng.tmplCache) != 1 {
 		t.Errorf("expected 1 cached template, got %d", len(eng.tmplCache))
 	}
@@ -668,15 +659,13 @@ packages = ["{{ .missing_pkg }}"]
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStderr(func() {
-		pkgEntries, errs := eng.applyPackages(false)
+		_, errs := eng.applyPackages(false)
 		// Render error is logged to stderr, not returned as error.
 		if len(errs) != 0 {
 			t.Logf("applyPackages returned errors (expected): %v", errs)
 		}
-		_ = pkgEntries
 	})
 
-	// Should print WARN about render error.
 	if !strings.Contains(output, "WARN") || !strings.Contains(output, "render") {
 		t.Errorf("WARN about render error not found in stderr output: %s", output)
 	}
@@ -705,11 +694,10 @@ packages = ["new-pkg"]
 	}
 
 	output := captureStdout(func() {
-		pkgEntries, errs := eng.applyPackages(true)
+		_, errs := eng.applyPackages(true)
 		if len(errs) > 0 {
 			t.Errorf("unexpected errors: %v", errs)
 		}
-		_ = pkgEntries
 	})
 
 	// Should print DRY RUN message but not actually install.
@@ -724,7 +712,6 @@ packages = ["new-pkg"]
 func TestApplyPackagesObsoleteManagerMissing(t *testing.T) {
 	sourceDir := t.TempDir()
 
-	// Save manifest with obsolete package using non-existent manager.
 	prevPkgs := &manifest.PkgManifest{
 		Packages: []manifest.PackageEntry{{Name: "old", Manager: "unknown_mgr"}},
 	}
@@ -743,9 +730,7 @@ remove = "true"
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStderr(func() {
-		pkgEntries, errs := eng.applyPackages(false)
-		_ = errs
-		_ = pkgEntries
+		_, _ = eng.applyPackages(false)
 	})
 
 	if !strings.Contains(output, "WARN") || !strings.Contains(output, "manager") {
@@ -756,7 +741,6 @@ remove = "true"
 func TestApplyPackagesObsoleteCheckError(t *testing.T) {
 	sourceDir := t.TempDir()
 
-	// Save manifest with obsolete package.
 	prevPkgs := &manifest.PkgManifest{
 		Packages: []manifest.PackageEntry{{Name: "old", Manager: "mock"}},
 	}
@@ -776,13 +760,10 @@ remove = "true"
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStdout(func() {
-		pkgEntries, errs := eng.applyPackages(false)
-		_ = errs
-		_ = pkgEntries
+		_, _ = eng.applyPackages(false)
 	})
 
 	// Check returns exit 1 — treated as "not installed", so no removal needed.
-	// Verify that nothing is removed (obsolete not-installed packages are skipped).
 	if strings.Contains(output, "Removed") {
 		t.Errorf("should not remove obsolete package that is not installed, got: %s", output)
 	}
@@ -814,7 +795,6 @@ packages = ["{{ .empty_pkg }}"]
 		}
 	})
 
-	// Should not print anything since package is empty.
 	if strings.Contains(output, "check") || strings.Contains(output, "install") {
 		t.Errorf("should not process empty package, got: %s", output)
 	}
@@ -837,12 +817,11 @@ services = ["{{ .missing_svc }}"]
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStderr(func() {
-		svcEntries, errs := eng.applyServices(false)
+		_, errs := eng.applyServices(false)
 		// Render error is logged to stderr, not returned as error.
 		if len(errs) != 0 {
 			t.Logf("applyServices returned errors (expected): %v", errs)
 		}
-		_ = svcEntries
 	})
 
 	if !strings.Contains(output, "WARN") || !strings.Contains(output, "render") {
@@ -873,11 +852,10 @@ services = ["new-svc"]
 	}
 
 	output := captureStdout(func() {
-		svcEntries, errs := eng.applyServices(true)
+		_, errs := eng.applyServices(true)
 		if len(errs) > 0 {
 			t.Errorf("unexpected errors: %v", errs)
 		}
-		_ = svcEntries
 	})
 
 	if !strings.Contains(output, "[DRY RUN]") {
@@ -909,9 +887,7 @@ disable = "true"
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStderr(func() {
-		svcEntries, errs := eng.applyServices(false)
-		_ = errs
-		_ = svcEntries
+		_, _ = eng.applyServices(false)
 	})
 
 	if !strings.Contains(output, "WARN") || !strings.Contains(output, "manager") {
@@ -941,13 +917,10 @@ disable = "true"
 	eng := newEngine(t, sourceDir, cfg)
 
 	output := captureStdout(func() {
-		svcEntries, errs := eng.applyServices(false)
-		_ = errs
-		_ = svcEntries
+		_, _ = eng.applyServices(false)
 	})
 
 	// Check returns exit 1 — treated as "not enabled", so no disable needed.
-	// Verify that nothing is disabled (obsolete not-enabled services are skipped).
 	if strings.Contains(output, "Disabled") {
 		t.Errorf("should not disable obsolete service that is not enabled, got: %s", output)
 	}
@@ -1119,7 +1092,6 @@ packages = ["{{ .pkg }}"]
 		eng.diffPackages()
 	})
 
-	// Should not print anything since package renders empty.
 	if strings.Contains(output, "install") || strings.Contains(output, "remove") {
 		t.Errorf("should not print anything for empty package, got: %s", output)
 	}
@@ -1148,7 +1120,6 @@ services = ["{{ .svc }}"]
 		eng.diffServices()
 	})
 
-	// Should not print anything since service renders empty.
 	if strings.Contains(output, "enable") || strings.Contains(output, "disable") {
 		t.Errorf("should not print anything for empty service, got: %s", output)
 	}
@@ -1169,7 +1140,6 @@ func TestRenderNamesMultiLine(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Multi-line template with conditional.
 	tmpl := "{{ if .laptop }}\nbrightnessctl\nopentabletdriver\n{{ end }}"
 	result, ok, err := eng.renderNames(tmpl)
 	if err != nil {
@@ -1199,7 +1169,6 @@ func TestRenderNamesMultiLineWithEmptyLines(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Template with extra newlines.
 	tmpl := "{{ if .laptop }}\n\nbrightnessctl\n\nopentabletdriver\n\n{{ end }}"
 	result, ok, err := eng.renderNames(tmpl)
 	if err != nil {

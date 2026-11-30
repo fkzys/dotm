@@ -22,12 +22,10 @@ import (
 	"dotm/internal/manifest"
 )
 
-// shellQuote returns a shell-safe single-quoted string.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
 }
 
-// shellData returns template data with shell-quoted Name — used for command rendering.
 func (e *Engine) shellData(name string) map[string]any {
 	data := make(map[string]any, len(e.data)+1)
 	data["Name"] = shellQuote(name)
@@ -58,7 +56,6 @@ func (e *Engine) renderCached(cmdTemplate string, data map[string]any) (string, 
 	return buf.String(), nil
 }
 
-// renderNames renders a name template and returns the result.
 // If the name contains no template expressions, it is returned as-is.
 // If the rendered result is empty, returns (nil, false, nil).
 // Multi-line results are split into separate names.
@@ -87,7 +84,6 @@ func (e *Engine) renderNames(name string) ([]string, bool, error) {
 	return names, true, nil
 }
 
-// rawData returns template data with raw (unquoted) values — used for name rendering.
 func (e *Engine) rawData(name string) map[string]any {
 	data := make(map[string]any, len(e.data)+1)
 	data["Name"] = name
@@ -128,14 +124,12 @@ func (e *Engine) run(cmdTemplate string, name string) error {
 	return c.Run()
 }
 
-// diffPackages shows what packages would be installed or removed.
 func (e *Engine) diffPackages() {
 	prevPkgs, err := e.loadPkgManifest()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "WARN: load manifest: %v\n", err)
 	}
 
-	// Check what needs installing.
 	desiredPkgs := make(map[string]string) // name -> manager
 	for _, pkg := range e.cfg.Packages() {
 		names, ok, err := e.renderNames(pkg.Name)
@@ -168,7 +162,6 @@ func (e *Engine) diffPackages() {
 		}
 	}
 
-	// Check what needs removing.
 	for _, entry := range prevPkgs.Packages {
 		if _, ok := desiredPkgs[entry.Name]; ok {
 			continue
@@ -187,7 +180,6 @@ func (e *Engine) diffPackages() {
 	}
 }
 
-// diffServices shows what services would be enabled or disabled.
 func (e *Engine) diffServices() {
 	prevPkgs, err := e.loadPkgManifest()
 	if err != nil {
@@ -195,7 +187,6 @@ func (e *Engine) diffServices() {
 	}
 	prevSvcs := prevPkgs.Services
 
-	// Check what needs enabling.
 	desiredSvcs := make(map[string]string) // name -> manager
 	for _, svc := range e.cfg.Services() {
 		names, ok, err := e.renderNames(svc.Name)
@@ -228,7 +219,6 @@ func (e *Engine) diffServices() {
 		}
 	}
 
-	// Check what needs disabling.
 	for _, entry := range prevSvcs {
 		if _, ok := desiredSvcs[entry.Name]; ok {
 			continue
@@ -247,7 +237,6 @@ func (e *Engine) diffServices() {
 	}
 }
 
-// applyPackages installs desired packages and removes obsolete ones.
 // Returns the updated package manifest entries and any errors.
 func (e *Engine) applyPackages(dryRun bool) ([]manifest.PackageEntry, []error) {
 	prevPkgs, err := e.loadPkgManifest()
@@ -301,7 +290,6 @@ func (e *Engine) applyPackages(dryRun bool) ([]manifest.PackageEntry, []error) {
 		}
 	}
 
-	// Remove obsolete packages.
 	for _, entry := range prevPkgs.Packages {
 		if _, ok := desiredPkgs[entry.Name]; ok {
 			continue
@@ -335,7 +323,6 @@ func (e *Engine) applyPackages(dryRun bool) ([]manifest.PackageEntry, []error) {
 	return pkgEntries, errs
 }
 
-// applyServices enables desired services and disables obsolete ones.
 // Returns the updated service manifest entries and any errors.
 func (e *Engine) applyServices(dryRun bool) ([]manifest.ServiceEntry, []error) {
 	prevPkgs, err := e.loadPkgManifest()
@@ -390,7 +377,6 @@ func (e *Engine) applyServices(dryRun bool) ([]manifest.ServiceEntry, []error) {
 		}
 	}
 
-	// Disable obsolete services.
 	for _, entry := range prevSvcs {
 		if _, ok := desiredSvcs[entry.Name]; ok {
 			continue

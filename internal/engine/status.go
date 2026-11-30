@@ -19,7 +19,6 @@ import (
 	"strings"
 )
 
-// ANSI color codes for terminal output.
 const (
 	ansiGreen  = "\033[32m"
 	ansiYellow = "\033[33m"
@@ -87,7 +86,6 @@ func (r *StatusReport) HasProblems() bool {
 func (e *Engine) Status(scope ScopeBit, verbose bool) (*StatusReport, error) {
 	report := &StatusReport{}
 
-	// 1. Build set of current source files and directories (relative to dest).
 	if scope.Has(ScopeFiles) {
 		sourceFiles, sourceDirs, err := e.collectSourcePaths()
 		if err != nil {
@@ -102,7 +100,6 @@ func (e *Engine) Status(scope ScopeBit, verbose bool) (*StatusReport, error) {
 			sourceDirSet[rel] = true
 		}
 
-		// 2. For each source file, compare with dest.
 		for _, rel := range sourceFiles {
 			destPath := filepath.Join(e.cfg.Dest, rel)
 			srcPath := e.findSourceFile(rel)
@@ -137,7 +134,6 @@ func (e *Engine) Status(scope ScopeBit, verbose bool) (*StatusReport, error) {
 			}
 		}
 
-		// 3. Check symlinks from config.
 		for linkRel := range e.cfg.Symlinks {
 			if sourceSet[linkRel] {
 				continue
@@ -152,7 +148,6 @@ func (e *Engine) Status(scope ScopeBit, verbose bool) (*StatusReport, error) {
 			}
 		}
 
-		// 4. Find orphans: in manifest but not in current source.
 		for _, rel := range e.state.Manifest.Files {
 			if sourceSet[rel] {
 				continue
@@ -182,7 +177,6 @@ func (e *Engine) Status(scope ScopeBit, verbose bool) (*StatusReport, error) {
 		}
 	}
 
-	// 5. Check packages and services (if managers are defined).
 	if len(e.cfg.Managers) > 0 && (scope.Has(ScopePkgs) || scope.Has(ScopeServices)) {
 		prevPkgs, _ := e.loadPkgManifest()
 		if scope.Has(ScopePkgs) {
@@ -249,7 +243,6 @@ func (e *Engine) collectSourcePaths() (files, dirs []string, err error) {
 // findSourceFile locates the source file in files/ for a given dest-relative path.
 // Checks both plain and .tmpl variants.
 func (e *Engine) findSourceFile(destRel string) string {
-	// Try exact path first.
 	plain := filepath.Join(e.filesDir, destRel)
 	if _, err := os.Stat(plain); err == nil {
 		return plain
@@ -283,12 +276,10 @@ func FormatStatus(s FileStatus) string {
 // PrintReport writes the status report to stdout.
 // If verbose is false, only non-clean entries are shown.
 func PrintReport(report *StatusReport, verbose bool, scope ScopeBit) {
-	// Separate file entries from package/service output.
 	if report.PkgOrSvcPrinted && len(report.Entries) > 0 {
 		fmt.Println()
 	}
 
-	// Print "Files:" header if there are file entries.
 	if scope.Has(ScopeFiles) && len(report.Entries) > 0 {
 		showHeader := verbose
 		if !verbose {

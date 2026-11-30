@@ -16,7 +16,7 @@ import "fmt"
 type ScopeBit int
 
 const (
-	ScopeFiles   ScopeBit = 1 << iota
+	ScopeFiles ScopeBit = 1 << iota
 	ScopePkgs
 	ScopeServices
 	ScopeAll = ScopeFiles | ScopePkgs | ScopeServices

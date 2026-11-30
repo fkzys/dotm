@@ -29,21 +29,17 @@ func TestIsValidShell(t *testing.T) {
 		shell string
 		want  bool
 	}{
-		// Bare names.
 		{"bare bash", "bash", true},
 		{"bare sh", "sh", true},
 		{"bare zsh", "zsh", true},
 		{"bare fish", "fish", true},
-		// Absolute known paths.
 		{"abs /bin/bash", "/bin/bash", true},
 		{"abs /bin/sh", "/bin/sh", true},
 		{"abs /bin/zsh", "/bin/zsh", true},
 		{"abs /bin/fish", "/bin/fish", true},
 		{"abs /usr/bin/bash", "/usr/bin/bash", true},
 		{"abs /usr/bin/zsh", "/usr/bin/zsh", true},
-		// Unknown bare name.
 		{"unknown bare", "dash", false},
-		// Non-absolute unknown path.
 		{"relative path", "bin/bash", false},
 	}
 
@@ -60,19 +56,16 @@ func TestIsValidShell(t *testing.T) {
 func TestIsValidShellAbsolutePath(t *testing.T) {
 	tmp := t.TempDir()
 
-	// Create an executable file.
 	execPath := filepath.Join(tmp, "myshell")
 	if err := os.WriteFile(execPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create a non-executable file.
 	nonExecPath := filepath.Join(tmp, "notshell")
 	if err := os.WriteFile(nonExecPath, []byte("data"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create a directory.
 	dirPath := filepath.Join(tmp, "dirshell")
 	if err := os.Mkdir(dirPath, 0o755); err != nil {
 		t.Fatal(err)
@@ -105,13 +98,11 @@ func TestApplyPermsFallback(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files")
 	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -136,13 +127,11 @@ func TestApplyPermsFallback(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Apply files.
 	err = eng.Apply(ScopeFiles)
 	if err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 
-	// Verify the file was written.
 	destPath := filepath.Join(destDir, ".config", "test.conf")
 	info, err := os.Stat(destPath)
 	if err != nil {
@@ -161,13 +150,11 @@ func TestApplyPermsFallbackDoesNotOverrideExplicitPerms(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files")
 	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -176,7 +163,6 @@ func TestApplyPermsFallbackDoesNotOverrideExplicitPerms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create a perms.tmpl file that sets 0o600.
 	permsContent := `.config/** 0600 - -` + "\n"
 	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(permsContent), 0o644); err != nil {
 		t.Fatal(err)
@@ -220,13 +206,11 @@ func TestApplyPermsFallbackDryRun(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files")
 	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -269,7 +253,6 @@ func TestWalkAndWriteInitialPermissions(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files", ".config")
 	if err := os.MkdirAll(filesDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -365,7 +348,6 @@ func TestWriteTmp(t *testing.T) {
 	}
 	defer func() { _ = os.Remove(path) }()
 
-	// Verify file exists and content matches.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read tmp: %v", err)
@@ -405,13 +387,11 @@ func TestFileContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Plain file.
 	plainPath := filepath.Join(filesDir, "plain.conf")
 	if err := os.WriteFile(plainPath, []byte("plain content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Template file.
 	tmplPath := filepath.Join(filesDir, "templated.conf.tmpl")
 	if err := os.WriteFile(tmplPath, []byte("hostname: {{ .hostname }}"), 0o644); err != nil {
 		t.Fatal(err)
@@ -431,7 +411,6 @@ func TestFileContent(t *testing.T) {
 		t.Fatalf("new engine: %v", err)
 	}
 
-	// Test plain file.
 	plainContent, err := eng.fileContent(plainPath, ".config/plain.conf")
 	if err != nil {
 		t.Fatalf("fileContent(plain): %v", err)
@@ -440,12 +419,10 @@ func TestFileContent(t *testing.T) {
 		t.Errorf("plain content = %q, want %q", plainContent, "plain content")
 	}
 
-	// Test template file (should render).
 	tmplContent, err := eng.fileContent(tmplPath, ".config/templated.conf.tmpl")
 	if err != nil {
 		t.Fatalf("fileContent(tmpl): %v", err)
 	}
-	// Should contain rendered hostname.
 	if len(tmplContent) == 0 {
 		t.Error("tmpl content should not be empty")
 	}
@@ -462,13 +439,11 @@ func TestExecScriptInvalidShell(t *testing.T) {
 }
 
 func TestExecScriptValid(t *testing.T) {
-	// Find bash path.
 	bashPath, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("bash not found")
 	}
 
-	// Simple script that writes to a file.
 	tmpDir := t.TempDir()
 	outFile := filepath.Join(tmpDir, "output.txt")
 	script := []byte("echo 'hello from script' > " + outFile)
@@ -478,7 +453,6 @@ func TestExecScriptValid(t *testing.T) {
 		t.Fatalf("execScript: %v", err)
 	}
 
-	// Verify script ran.
 	data, err := os.ReadFile(outFile)
 	if err != nil {
 		t.Fatalf("read output: %v", err)
@@ -560,13 +534,11 @@ func TestApplyPermsInvalidPermsFile(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files")
 	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -575,7 +547,6 @@ func TestApplyPermsInvalidPermsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create invalid perms.tmpl file.
 	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte("invalid perms content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -609,13 +580,11 @@ func TestApplyPermsDryRunWithPermsFile(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files")
 	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
 		t.Fatal(err)
@@ -624,7 +593,6 @@ func TestApplyPermsDryRunWithPermsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create perms.tmpl file.
 	permsContent := `.config/** 0600 - -` + "\n"
 	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(permsContent), 0o644); err != nil {
 		t.Fatal(err)
@@ -664,7 +632,6 @@ func TestWalkAndWriteSkipIdentical(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create files/ with a test file.
 	filesDir := filepath.Join(sourceDir, "files", ".config")
 	if err := os.MkdirAll(filesDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -673,7 +640,6 @@ func TestWalkAndWriteSkipIdentical(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create identical file in dest.
 	destPath := filepath.Join(destDir, ".config", "test.conf")
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
 		t.Fatal(err)
@@ -702,7 +668,6 @@ func TestWalkAndWriteSkipIdentical(t *testing.T) {
 	}
 
 	// File and directory should be in written list (for manifest tracking).
-	// walkAndWrite returns both dirs and files.
 	found := make(map[string]bool)
 	for _, p := range written {
 		found[p] = true
@@ -851,7 +816,6 @@ func TestNewLoadIgnoreError(t *testing.T) {
 	sourceDir := t.TempDir()
 	destDir := t.TempDir()
 
-	// Create invalid ignore.tmpl.
 	if err := os.WriteFile(filepath.Join(sourceDir, "ignore.tmpl"), []byte("{{ invalid }}"), 0o644); err != nil {
 		t.Fatal(err)
 	}

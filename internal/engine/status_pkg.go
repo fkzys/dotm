@@ -86,7 +86,6 @@ func (e *Engine) statusPackages(report *StatusReport, prevPkgs *manifest.PkgMani
 		}
 	}
 
-	// Obsolete packages.
 	for _, entry := range prevPkgs.Packages {
 		if desiredPkgs[entry.Name] {
 			continue
@@ -194,7 +193,6 @@ func (e *Engine) statusServices(report *StatusReport, prevPkgs *manifest.PkgMani
 		}
 	}
 
-	// Obsolete services.
 	for _, entry := range prevSvcs {
 		if desiredSvcs[entry.Name] {
 			continue

@@ -664,14 +664,12 @@ services = ["mpd"]
 	if len(pkgs) != 4 {
 		t.Fatalf("expected 4 packages, got %d", len(pkgs))
 	}
-	// aur packages come first (in TOML order)
 	if pkgs[0].Manager != "aur" || pkgs[0].Name != "pkg-a" {
 		t.Errorf("first pkg = (%s, %s), want (aur, pkg-a)", pkgs[0].Manager, pkgs[0].Name)
 	}
 	if pkgs[1].Manager != "aur" || pkgs[1].Name != "pkg-b" {
 		t.Errorf("second pkg = (%s, %s), want (aur, pkg-b)", pkgs[1].Manager, pkgs[1].Name)
 	}
-	// pacman packages come second
 	if pkgs[2].Manager != "pacman" || pkgs[2].Name != "git" {
 		t.Errorf("third pkg = (%s, %s), want (pacman, git)", pkgs[2].Manager, pkgs[2].Name)
 	}

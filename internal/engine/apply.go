@@ -29,7 +29,6 @@ import (
 	"dotm/internal/tmpl"
 )
 
-
 // Engine holds the resolved state needed to apply, diff, or status.
 type Engine struct {
 	cfg       *config.Config
@@ -76,36 +75,29 @@ func (e *Engine) SetVerbose(v bool) {
 // Apply walks files/, copies/renders to dest, creates symlinks,
 // applies perms, runs scripts, and records the manifest.
 func (e *Engine) Apply(scope ScopeBit) error {
-	// Steps 1-5: file operations (only when dest is configured and file scope).
 	if scope.Has(ScopeFiles) && e.cfg.Dest != "" {
-		// 1. Walk files/ and copy/render.
 		written, err := e.walkAndWrite()
 		if err != nil {
 			return fmt.Errorf("apply files: %w", err)
 		}
 
-		// 2. Create symlinks.
 		if err := e.applySymlinks(); err != nil {
 			return fmt.Errorf("apply symlinks: %w", err)
 		}
 
-		// 3. Apply permissions.
 		if err := e.applyPerms(written); err != nil {
 			return fmt.Errorf("apply perms: %w", err)
 		}
 
-		// 4. Run scripts.
 		if err := e.runScripts(); err != nil {
 			return fmt.Errorf("run scripts: %w", err)
 		}
 
-		// 5. Record file manifest (skip on dry run).
 		if !e.dryRun {
 			e.recordManifest(written)
 		}
 	}
 
-	// 6. Apply packages and services (if managers are defined).
 	if len(e.cfg.Managers) > 0 && (scope.Has(ScopePkgs) || scope.Has(ScopeServices)) {
 		var pkgEntries []manifest.PackageEntry
 		var svcEntries []manifest.ServiceEntry
@@ -122,7 +114,6 @@ func (e *Engine) Apply(scope ScopeBit) error {
 			allRemoveErrs = append(allRemoveErrs, svcErrs...)
 		}
 
-		// Save package manifest (only if no errors and not dry run).
 		if len(allRemoveErrs) == 0 && !e.dryRun {
 			if err := e.savePkgManifest(pkgEntries, svcEntries); err != nil {
 				return fmt.Errorf("save package manifest: %w", err)
@@ -137,7 +128,6 @@ func (e *Engine) Apply(scope ScopeBit) error {
 	return nil
 }
 
-// recordManifest saves the list of deployed paths into state.
 func (e *Engine) recordManifest(writtenAbs []string) {
 	var files, dirs []string
 	dest := filepath.Clean(e.cfg.Dest)
@@ -160,7 +150,6 @@ func (e *Engine) recordManifest(writtenAbs []string) {
 		}
 	}
 
-	// Symlinks defined in config.
 	symlinkKeys := make([]string, 0, len(e.cfg.Symlinks))
 	for linkRel := range e.cfg.Symlinks {
 		symlinkKeys = append(symlinkKeys, linkRel)
@@ -178,56 +167,56 @@ func (e *Engine) Diff(scope ScopeBit) error {
 	if scope.Has(ScopeFiles) {
 		if _, err := os.Stat(e.filesDir); err == nil {
 			err := filepath.Walk(e.filesDir, func(path string, info os.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-
-			rel, err := filepath.Rel(e.filesDir, path)
-			if err != nil {
-				return err
-			}
-			if rel == "." {
-				return nil
-			}
-
-			destRel := stripTmplSuffix(rel)
-
-			if e.ig.Match(destRel) {
-				if info.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-
-			if info.IsDir() {
-				return nil
-			}
-
-			destPath := filepath.Join(e.cfg.Dest, destRel)
-
-			srcContent, err := e.fileContent(path, rel)
-			if err != nil {
-				return fmt.Errorf("%s: %w", rel, err)
-			}
-
-			destContent, err := os.ReadFile(destPath)
-			if err != nil {
-				if os.IsNotExist(err) {
-					destContent = nil
-				} else {
+				if err != nil {
 					return err
 				}
-			}
 
-			if bytes.Equal(srcContent, destContent) {
-				return nil
-			}
+				rel, err := filepath.Rel(e.filesDir, path)
+				if err != nil {
+					return err
+				}
+				if rel == "." {
+					return nil
+				}
 
-			return showDiff(destPath, destRel, destContent, srcContent)
-		})
-		if err != nil {
-			return err
-		}
+				destRel := stripTmplSuffix(rel)
+
+				if e.ig.Match(destRel) {
+					if info.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+
+				if info.IsDir() {
+					return nil
+				}
+
+				destPath := filepath.Join(e.cfg.Dest, destRel)
+
+				srcContent, err := e.fileContent(path, rel)
+				if err != nil {
+					return fmt.Errorf("%s: %w", rel, err)
+				}
+
+				destContent, err := os.ReadFile(destPath)
+				if err != nil {
+					if os.IsNotExist(err) {
+						destContent = nil
+					} else {
+						return err
+					}
+				}
+
+				if bytes.Equal(srcContent, destContent) {
+					return nil
+				}
+
+				return showDiff(destPath, destRel, destContent, srcContent)
+			})
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -243,7 +232,6 @@ func (e *Engine) Diff(scope ScopeBit) error {
 	return nil
 }
 
-// walkAndWrite processes all files in files/ and writes them to dest.
 // Returns all written absolute paths (files and directories).
 func (e *Engine) walkAndWrite() ([]string, error) {
 	if _, err := os.Stat(e.filesDir); os.IsNotExist(err) {
@@ -310,7 +298,6 @@ func (e *Engine) walkAndWrite() ([]string, error) {
 			return err
 		}
 
-		// Skip write if content is identical.
 		existing, err := os.ReadFile(destPath)
 		if err == nil && bytes.Equal(existing, content) {
 			if e.verbose {
@@ -338,7 +325,6 @@ func (e *Engine) walkAndWrite() ([]string, error) {
 	return written, err
 }
 
-// fileContent returns the content for a source file.
 // Templates (.tmpl suffix) are rendered; other files are read as-is.
 func (e *Engine) fileContent(srcPath, rel string) ([]byte, error) {
 	if strings.HasSuffix(rel, ".tmpl") {
@@ -347,7 +333,6 @@ func (e *Engine) fileContent(srcPath, rel string) ([]byte, error) {
 	return os.ReadFile(srcPath)
 }
 
-// applySymlinks creates symlinks defined in [symlinks].
 func (e *Engine) applySymlinks() error {
 	// Sort keys for deterministic order.
 	links := make([]string, 0, len(e.cfg.Symlinks))
@@ -375,7 +360,6 @@ func (e *Engine) applySymlinks() error {
 			return err
 		}
 
-		// Check if symlink already points to the correct target.
 		if existing, err := os.Lstat(linkPath); err == nil {
 			if existing.Mode()&os.ModeSymlink != 0 {
 				current, err := os.Readlink(linkPath)
@@ -402,8 +386,6 @@ func (e *Engine) applySymlinks() error {
 	return nil
 }
 
-// applyPerms loads perms.tmpl and applies permission rules
-// to written paths.
 func (e *Engine) applyPerms(writtenPaths []string) error {
 	content, found, err := e.loadPerms()
 	if err != nil {
@@ -465,7 +447,6 @@ func (e *Engine) loadPerms() (content []byte, found bool, err error) {
 	return rendered, true, nil
 }
 
-// runScripts executes lifecycle scripts defined in [[scripts]].
 func (e *Engine) runScripts() error {
 	for _, sc := range e.cfg.Scripts {
 		scriptPath := filepath.Join(e.sourceDir, sc.Path)
@@ -481,7 +462,6 @@ func (e *Engine) runScripts() error {
 			return fmt.Errorf("script %s: %w", sc.Path, err)
 		}
 
-		// For on_change: skip if content hash hasn't changed.
 		if sc.Trigger == "on_change" {
 			hash := prompt.HashContent(content)
 			if e.state.GetScriptHash(sc.Path) == hash {
@@ -516,7 +496,6 @@ func (e *Engine) runScripts() error {
 // it with the configured shell. Uses XDG_RUNTIME_DIR or user state directory
 // to prevent symlink race attacks in /tmp.
 func execScript(content []byte, shell string) error {
-	// Validate shell is a known safe path.
 	if !isValidShell(shell) {
 		return fmt.Errorf("invalid shell %q: must be an absolute path to a known shell", shell)
 	}
@@ -548,7 +527,6 @@ func execScript(content []byte, shell string) error {
 	return cmd.Run()
 }
 
-// showDiff runs diff(1) between old and new content.
 func showDiff(destPath, label string, oldContent, newContent []byte) error {
 	oldTmp, err := writeTmp("dotm-old-", oldContent)
 	if err != nil {
@@ -606,31 +584,28 @@ func stripTmplSuffix(path string) string {
 	return strings.TrimSuffix(path, ".tmpl")
 }
 
-// isValidShell checks if the shell is a known safe shell path.
 // Accepts absolute paths like /bin/bash, /bin/sh, /bin/zsh or bare names
 // that resolve to known shells (bash, sh, zsh, fish).
 func isValidShell(shell string) bool {
-	// Known safe shell paths.
 	knownShells := map[string]bool{
-		"/bin/sh":     true,
-		"/bin/bash":   true,
-		"/bin/zsh":    true,
-		"/bin/fish":   true,
-		"/usr/bin/sh":     true,
-		"/usr/bin/bash":   true,
-		"/usr/bin/zsh":    true,
-		"/usr/bin/fish":   true,
-		"sh":    true,
-		"bash":  true,
-		"zsh":   true,
-		"fish":  true,
+		"/bin/sh":       true,
+		"/bin/bash":     true,
+		"/bin/zsh":      true,
+		"/bin/fish":     true,
+		"/usr/bin/sh":   true,
+		"/usr/bin/bash": true,
+		"/usr/bin/zsh":  true,
+		"/usr/bin/fish": true,
+		"sh":            true,
+		"bash":          true,
+		"zsh":           true,
+		"fish":          true,
 	}
 
 	if knownShells[shell] {
 		return true
 	}
 
-	// If it's an absolute path, check if it exists, is a regular file, and is executable.
 	if filepath.IsAbs(shell) {
 		info, err := os.Stat(shell)
 		if err != nil {

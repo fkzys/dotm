@@ -44,7 +44,6 @@ func TestSecureDirsOrder(t *testing.T) {
 }
 
 func TestSecureDirCreatesDirectory(t *testing.T) {
-	// Override XDG_RUNTIME_DIR to a temp directory we control
 	tmpDir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", tmpDir)
 
@@ -53,7 +52,6 @@ func TestSecureDirCreatesDirectory(t *testing.T) {
 		t.Fatal("expected non-empty secure directory")
 	}
 
-	// Verify directory exists
 	info, err := os.Stat(dir)
 	if err != nil {
 		t.Fatalf("directory not created: %v", err)
@@ -62,7 +60,6 @@ func TestSecureDirCreatesDirectory(t *testing.T) {
 		t.Error("expected directory, not file")
 	}
 
-	// Verify mode is 0700
 	mode := info.Mode().Perm()
 	if mode != 0o700 {
 		t.Errorf("expected mode 0700, got %04o", mode)
@@ -81,7 +78,6 @@ func TestSecureDirReusesExisting(t *testing.T) {
 		t.Errorf("expected same directory, got %q and %q", dir1, dir2)
 	}
 
-	// Verify only one directory was created
 	entries, err := os.ReadDir(tmpDir)
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +88,6 @@ func TestSecureDirReusesExisting(t *testing.T) {
 }
 
 func TestSecureDirFallbackToHome(t *testing.T) {
-	// Clear XDG_RUNTIME_DIR so only home-based fallback is available
 	t.Setenv("XDG_RUNTIME_DIR", "")
 
 	dir := SecureDir()
@@ -109,7 +104,6 @@ func TestSecureDirFallbackToHome(t *testing.T) {
 		t.Errorf("expected %q, got %q", expected, dir)
 	}
 
-	// Verify it was created with correct permissions
 	info, err := os.Stat(dir)
 	if err != nil {
 		t.Fatalf("directory not created: %v", err)
@@ -131,7 +125,6 @@ func TestSecureDirAllFailReturnsEmpty(t *testing.T) {
 	// If HOME is accessible, dir will be non-empty — that's fine.
 	// We just verify it doesn't crash and returns a valid path or empty.
 	if dir != "" {
-		// Verify it's a valid path
 		if !filepath.IsAbs(dir) {
 			t.Errorf("expected absolute path, got %q", dir)
 		}
@@ -147,7 +140,6 @@ func TestSecureDirCanCreateFiles(t *testing.T) {
 		t.Fatal("expected non-empty directory")
 	}
 
-	// Create a temp file in the secure directory.
 	f, err := os.CreateTemp(dir, "test-*.txt")
 	if err != nil {
 		t.Fatalf("failed to create temp file: %v", err)
@@ -157,7 +149,6 @@ func TestSecureDirCanCreateFiles(t *testing.T) {
 		_ = os.Remove(f.Name())
 	}()
 
-	// Verify file exists.
 	if _, err := os.Stat(f.Name()); err != nil {
 		t.Errorf("temp file not found: %v", err)
 	}

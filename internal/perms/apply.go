@@ -42,7 +42,6 @@ func ComputeActions(
 	destDir = strings.TrimRight(destDir, "/")
 	prefix := destDir + "/"
 
-	// Pre-compile all patterns.
 	type compiled struct {
 		rule  *PermRule
 		regex func(string) bool

@@ -20,20 +20,17 @@ import (
 	"dotm/internal/prompt"
 )
 
-// helper to build a minimal engine for status tests.
 func setupStatusTest(t *testing.T) (sourceDir string, destDir string, state *prompt.State) {
 	t.Helper()
 
 	sourceDir = t.TempDir()
 	destDir = t.TempDir()
 
-	// Create dotm.toml.
 	cfgContent := `dest = "` + destDir + `"`
 	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create files/ directory.
 	if err := os.MkdirAll(filepath.Join(sourceDir, "files"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +213,6 @@ func TestStatusTemplateFile(t *testing.T) {
 
 func TestStatusNoSourceDir(t *testing.T) {
 	sourceDir, destDir, state := setupStatusTest(t)
-	// Remove files/ directory.
 	if err := os.RemoveAll(filepath.Join(sourceDir, "files")); err != nil {
 		t.Fatal(err)
 	}
@@ -403,8 +399,8 @@ func TestPrintReportEmpty(t *testing.T) {
 
 func TestPrintReportWithPkgs(t *testing.T) {
 	report := &StatusReport{
-		Entries:        []StatusEntry{{".config/test.conf", StatusClean}},
-		PkgHasProblems: true,
+		Entries:         []StatusEntry{{".config/test.conf", StatusClean}},
+		PkgHasProblems:  true,
 		PkgOrSvcPrinted: true,
 	}
 	PrintReport(report, false, ScopeAll)
@@ -444,7 +440,6 @@ func TestStatusSymlinkMissing(t *testing.T) {
 func TestStatusSymlinkExists(t *testing.T) {
 	sourceDir, destDir, state := setupStatusTest(t)
 
-	// Create the symlink in dest.
 	linkPath := filepath.Join(destDir, "mylink")
 	if err := os.Symlink("/some/target", linkPath); err != nil {
 		t.Fatal(err)
@@ -514,13 +509,11 @@ func TestStatusSymlinkSkippedIfInSource(t *testing.T) {
 func TestStatusOrphanSymlink(t *testing.T) {
 	sourceDir, destDir, state := setupStatusTest(t)
 
-	// Create symlink in dest.
 	linkPath := filepath.Join(destDir, "oldlink")
 	if err := os.Symlink("/old/target", linkPath); err != nil {
 		t.Fatal(err)
 	}
 
-	// Add to manifest.
 	state.Manifest.Symlinks = []string{"oldlink"}
 
 	eng := buildEngine(t, sourceDir, destDir, state)
@@ -541,13 +534,11 @@ func TestStatusOrphanSymlink(t *testing.T) {
 func TestStatusOrphanDirectory(t *testing.T) {
 	sourceDir, destDir, state := setupStatusTest(t)
 
-	// Create directory in dest.
 	dirPath := filepath.Join(destDir, "olddir")
 	if err := os.MkdirAll(dirPath, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	// Add to manifest.
 	state.Manifest.Directories = []string{"olddir"}
 
 	eng := buildEngine(t, sourceDir, destDir, state)
@@ -612,13 +603,10 @@ func TestStatusTemplateRenderError(t *testing.T) {
 func TestStatusCollectSourcePathsIgnoresDirectory(t *testing.T) {
 	sourceDir, destDir, state := setupStatusTest(t)
 
-	// Create files in a directory.
 	writeSourceFile(t, sourceDir, ".git/config", "git config")
 	writeSourceFile(t, sourceDir, ".git/HEAD", "ref: main")
-	// Also create a non-ignored file to verify it appears.
 	writeSourceFile(t, sourceDir, ".config/app.conf", "app config")
 
-	// Create ignore.tmpl.
 	if err := os.WriteFile(filepath.Join(sourceDir, "ignore.tmpl"), []byte(".git/**\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -662,7 +650,7 @@ func TestStatusCountsEmpty(t *testing.T) {
 
 func TestStatusHasProblemsPkgSvc(t *testing.T) {
 	report := &StatusReport{
-		Entries:       []StatusEntry{{".config/test.conf", StatusClean}},
+		Entries:        []StatusEntry{{".config/test.conf", StatusClean}},
 		PkgHasProblems: true,
 	}
 	if !report.HasProblems() {
@@ -670,7 +658,7 @@ func TestStatusHasProblemsPkgSvc(t *testing.T) {
 	}
 
 	report = &StatusReport{
-		Entries:      []StatusEntry{{".config/test.conf", StatusClean}},
+		Entries:        []StatusEntry{{".config/test.conf", StatusClean}},
 		SvcHasProblems: true,
 	}
 	if !report.HasProblems() {

@@ -107,7 +107,6 @@ func cmdInit() error {
 		}
 	}
 
-	// Show summary.
 	fmt.Printf("\ndotm initialized\n")
 	fmt.Printf("  source: %s\n", sourceDir)
 	if cfg.Dest != "" {
@@ -162,7 +161,6 @@ func cmdApply(flags []string) error {
 		return err
 	}
 
-	// Save state (prompt answers + script hashes + manifest).
 	if changed || !dryRun {
 		if err := state.Save(sourceDir); err != nil {
 			return fmt.Errorf("save state: %w", err)

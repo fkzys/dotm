@@ -16,11 +16,11 @@ import (
 
 func TestParseScope(t *testing.T) {
 	tests := []struct {
-		name        string
-		args        []string
-		wantFlags   []string
-		wantScope   ScopeBit
-		wantErr     bool
+		name      string
+		args      []string
+		wantFlags []string
+		wantScope ScopeBit
+		wantErr   bool
 	}{
 		{
 			name:      "empty args",
@@ -89,9 +89,9 @@ func TestParseScope(t *testing.T) {
 			wantScope: ScopePkgs,
 		},
 		{
-			name:      "unknown scope error",
-			args:      []string{"unknown"},
-			wantErr:   true,
+			name:    "unknown scope error",
+			args:    []string{"unknown"},
+			wantErr: true,
 		},
 		{
 			name:      "mixed flags and scopes",

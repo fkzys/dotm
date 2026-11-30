@@ -46,7 +46,6 @@ func Load(sourceDir string, data map[string]any) (*Ignore, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		// Validate pattern syntax upfront.
 		if _, err := filepath.Match(line, "validate"); err != nil {
 			return nil, fmt.Errorf("ignore.tmpl line %d: invalid pattern %q: %w", i+1, line, err)
 		}
@@ -73,7 +72,6 @@ func (ig *Ignore) Match(relPath string) bool {
 // Supports ** (matches zero or more path segments), * and ? (single segment).
 // Patterns are validated at Load time, so errors here are impossible.
 func matchGlob(pattern, path string) bool {
-	// No ** — use filepath.Match directly.
 	if !strings.Contains(pattern, "**") {
 		matched, _ := filepath.Match(pattern, path)
 		return matched
@@ -83,7 +81,6 @@ func matchGlob(pattern, path string) bool {
 	prefix := parts[0]
 	suffix := parts[1]
 
-	// Clean up separators around **.
 	prefix = strings.TrimSuffix(prefix, "/")
 	suffix = strings.TrimPrefix(suffix, "/")
 
@@ -112,14 +109,12 @@ func matchGlob(pattern, path string) bool {
 		return false
 	}
 
-	// Try matching suffix against every possible remainder.
 	rest := strings.TrimPrefix(path, prefix+"/")
 	// Zero intermediate segments: rest itself matches suffix.
 	matched, _ := filepath.Match(suffix, rest)
 	if matched {
 		return true
 	}
-	// One or more intermediate segments.
 	for i := 0; i < len(rest); i++ {
 		if rest[i] == '/' {
 			candidate := rest[i+1:]

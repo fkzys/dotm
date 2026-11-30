@@ -83,7 +83,6 @@ func TestStateFileUsesTestStateDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stateFile: %v", err)
 	}
-	// Path should be in testStateDir.
 	if filepath.Dir(path) != dir {
 		t.Errorf("stateFile path not in testStateDir: %s", path)
 	}
@@ -94,7 +93,6 @@ func TestLoadWithInvalidTOML(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Create an invalid state file.
 	path, _ := stateFile(dir)
 	if err := os.WriteFile(path, []byte("{{{invalid toml"), 0o644); err != nil {
 		t.Fatal(err)
@@ -115,7 +113,6 @@ func TestLoadWithPkgManifestSection(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Create state file with pkg_manifest section.
 	path, _ := stateFile(dir)
 	content := `
 [pkg_manifest]
@@ -157,7 +154,6 @@ packages = "not a table"
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	// Should return empty packages.
 	if len(m.Packages) != 0 {
 		t.Errorf("expected 0 packages, got %d", len(m.Packages))
 	}
@@ -168,7 +164,6 @@ func TestSaveMergesWithExistingState(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Create existing state with prompt data.
 	path, _ := stateFile(dir)
 	existingContent := `
 [prompt_data]
@@ -181,7 +176,6 @@ files = ["old.txt"]
 		t.Fatal(err)
 	}
 
-	// Save new pkg manifest.
 	newPkgs := &PkgManifest{
 		Packages: []PackageEntry{{Name: "git", Manager: "pacman"}},
 	}
@@ -189,7 +183,6 @@ files = ["old.txt"]
 		t.Fatalf("Save: %v", err)
 	}
 
-	// Load raw file and check that prompt_data is still there.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read state: %v", err)
@@ -207,12 +200,10 @@ func TestSaveEmptyManifest(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Save empty manifest.
 	if err := Save(dir, &PkgManifest{}); err != nil {
 		t.Fatalf("Save empty: %v", err)
 	}
 
-	// Load it back.
 	m, err := Load(dir)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -270,7 +261,6 @@ func TestLoadInvalidTOML(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Write invalid TOML to the state file path.
 	path, err := stateFile(dir)
 	if err != nil {
 		t.Fatalf("stateFile: %v", err)
@@ -299,7 +289,6 @@ func TestLoadInvalidTOML(t *testing.T) {
 // ─── decodePackageEntries / decodeServiceEntries ────────────────────────────
 
 func TestDecodePackageEntries(t *testing.T) {
-	// Test []map[string]any
 	v1 := []map[string]any{
 		{"name": "git", "manager": "pacman"},
 		{"name": "zsh", "manager": "pacman"},
@@ -312,7 +301,6 @@ func TestDecodePackageEntries(t *testing.T) {
 		t.Errorf("first entry = %+v, want git/pacman", result1[0])
 	}
 
-	// Test []any
 	v2 := []any{
 		map[string]any{"name": "vim", "manager": "apt"},
 		"not a map", // should be skipped
@@ -325,13 +313,11 @@ func TestDecodePackageEntries(t *testing.T) {
 		t.Errorf("entry = %+v, want vim", result2[0])
 	}
 
-	// Test invalid type
 	result3 := decodePackageEntries("invalid")
 	if len(result3) != 0 {
 		t.Errorf("expected 0 entries for invalid type, got %d", len(result3))
 	}
 
-	// Test missing fields
 	v3 := []map[string]any{
 		{"foo": "bar"},
 	}
@@ -345,7 +331,6 @@ func TestDecodePackageEntries(t *testing.T) {
 }
 
 func TestDecodeServiceEntries(t *testing.T) {
-	// Test []map[string]any
 	v1 := []map[string]any{
 		{"name": "firewalld", "manager": "systemd"},
 	}
@@ -357,7 +342,6 @@ func TestDecodeServiceEntries(t *testing.T) {
 		t.Errorf("entry = %+v, want firewalld/systemd", result1[0])
 	}
 
-	// Test []any with mixed types
 	v2 := []any{
 		map[string]any{"name": "sshd", "manager": "systemd"},
 		42, // should be skipped
@@ -367,7 +351,6 @@ func TestDecodeServiceEntries(t *testing.T) {
 		t.Fatalf("expected 1 entry, got %d", len(result2))
 	}
 
-	// Test invalid type
 	result3 := decodeServiceEntries(123)
 	if len(result3) != 0 {
 		t.Errorf("expected 0 entries for invalid type, got %d", len(result3))
@@ -381,7 +364,6 @@ func TestSaveMergesWithExisting(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// First save with packages.
 	m1 := &PkgManifest{
 		Packages: []PackageEntry{{Name: "git", Manager: "pacman"}},
 	}
@@ -397,7 +379,6 @@ func TestSaveMergesWithExisting(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 
-	// Load and verify both are present.
 	loaded, err := Load(dir)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -415,7 +396,6 @@ func TestSaveWithExistingPromptData(t *testing.T) {
 	testStateDir = dir
 	t.Cleanup(func() { testStateDir = "" })
 
-	// Create existing state with prompt data and script hashes.
 	path, _ := stateFile(dir)
 	existingContent := `
 [data]
@@ -442,7 +422,6 @@ symlinks = ["link"]
 		t.Fatalf("Save: %v", err)
 	}
 
-	// Load raw file and check that prompt_data is still there.
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read state: %v", err)

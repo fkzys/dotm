@@ -181,7 +181,6 @@ func TestLoadWithPatterns(t *testing.T) {
 
 func TestLoadWithTemplate(t *testing.T) {
 	dir := t.TempDir()
-	// Template that conditionally adds a pattern.
 	content := `{{ if .skipGames }}games/**{{ end }}
 *.tmp
 `

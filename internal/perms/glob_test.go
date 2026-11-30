@@ -23,7 +23,6 @@ func TestMatchGlob(t *testing.T) {
 		path    string
 		want    bool
 	}{
-		// ** (globstar)
 		{"double star matches nested", "etc/**", "etc/foo/bar/baz.conf", true},
 		{"double star matches direct child", "etc/**", "etc/pacman.conf", true},
 		{"double star no match outside", "etc/**", "usr/lib/foo", false},
@@ -37,20 +36,16 @@ func TestMatchGlob(t *testing.T) {
 		{"double star one component", "etc/**/foo", "etc/bar/foo", true},
 		{"double star many components", "etc/**/foo", "etc/a/b/c/foo", true},
 
-		// * (single star)
 		{"single star matches filename", "etc/*", "etc/pacman.conf", true},
 		{"single star no nested", "etc/*", "etc/foo/bar.conf", false},
 		{"single star middle", "etc/*/conf.d", "etc/fontconfig/conf.d", true},
 
-		// ?
 		{"question mark single char", "etc/?.conf", "etc/a.conf", true},
 		{"question mark no multi char", "etc/?.conf", "etc/ab.conf", false},
 
-		// Literal
 		{"exact match", "etc/pacman.conf", "etc/pacman.conf", true},
 		{"exact no match suffix", "etc/pacman.conf", "etc/pacman.conf.bak", false},
 
-		// Regex metacharacter escaping
 		{"dot is literal", "etc/foo.conf", "etc/foo.conf", true},
 		{"dot not wildcard", "etc/foo.conf", "etc/fooXconf", false},
 		{"brackets literal", "etc/[foo]", "etc/[foo]", true},
@@ -59,7 +54,6 @@ func TestMatchGlob(t *testing.T) {
 		{"parentheses literal", "etc/(foo)", "etc/(foo)", true},
 		{"parentheses not group", "etc/(foo)", "etc/foo", false},
 
-		// Edge cases
 		{"empty pattern empty path", "", "", true},
 		{"empty pattern nonempty path", "", "foo", false},
 	}
@@ -108,7 +102,6 @@ func TestGlobCacheDoubleCheck(t *testing.T) {
 }
 
 func TestGlobCacheConcurrency(t *testing.T) {
-	// Test that concurrent access doesn't cause panic or data race.
 	var wg sync.WaitGroup
 	for i := 0; i < 50; i++ {
 		wg.Add(1)

@@ -232,7 +232,6 @@ func askString(scanner *bufio.Scanner, w io.Writer, question string) (string, er
 func BuildData(s *State, sourceDir string) (map[string]any, error) {
 	data := make(map[string]any, len(s.Data)+4)
 
-	// Copy prompt values.
 	for k, v := range s.Data {
 		data[k] = coerceValue(v)
 	}

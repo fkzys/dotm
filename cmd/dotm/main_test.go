@@ -177,7 +177,7 @@ func TestUsageError(t *testing.T) {
 
 func TestFindSourceDirCurrent(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	got, err := findSourceDir()
 	if err != nil {
@@ -190,7 +190,7 @@ func TestFindSourceDirCurrent(t *testing.T) {
 
 func TestFindSourceDirParent(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	sub := filepath.Join(dir, "subdir")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -253,7 +253,7 @@ func TestCmdResetNoArgs(t *testing.T) {
 
 func TestCmdResetCannotMixAllWithNames(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	err := runWithArgs([]string{"reset", "--all", "some_prompt"})
 	if err == nil {
@@ -266,7 +266,7 @@ func TestCmdResetCannotMixAllWithNames(t *testing.T) {
 
 func TestCmdResetUnknownPrompt(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	err := runWithArgs([]string{"reset", "unknown_prompt"})
 	if err == nil {
@@ -281,7 +281,7 @@ func TestCmdResetUnknownPrompt(t *testing.T) {
 
 func TestStatusUnknownFlag(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	err := runWithArgs([]string{"status", "--unknown"})
 	if err == nil {
@@ -367,7 +367,7 @@ func TestStatusQuiet(t *testing.T) {
 
 func TestApplyUnknownFlag(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	err := runWithArgs([]string{"apply", "--unknown"})
 	if err == nil {
@@ -820,7 +820,7 @@ dest = "/tmp"
 
 func TestDiffUnknownFlag(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	writeDotmToml(t, dir, `dest = "/tmp"`)
 	err := runWithArgs([]string{"diff", "--unknown"})
 	if err == nil {
@@ -930,7 +930,7 @@ func TestDiffScopeFiles(t *testing.T) {
 
 func TestDiffNoFilesDir(t *testing.T) {
 	dir := setupTestDir(t)
-	
+
 	destDir := filepath.Join(dir, "dest")
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -993,7 +993,6 @@ func TestApplyAfterInit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Init.
 	out := captureStdout(t, func() {
 		err := runWithArgs([]string{"init"})
 		if err != nil {
@@ -1004,13 +1003,11 @@ func TestApplyAfterInit(t *testing.T) {
 		t.Errorf("output = %q, should mention 'initialized'", out)
 	}
 
-	// Apply.
 	err := runWithArgs([]string{"apply"})
 	if err != nil {
 		t.Fatalf("apply: %v", err)
 	}
 
-	// Status.
 	out = captureStdout(t, func() {
 		err := runWithArgs([]string{"status"})
 		if err != nil {
@@ -1042,7 +1039,6 @@ func TestCmdResetAll(t *testing.T) {
 	dir := setupTestDir(t)
 
 	writeDotmToml(t, dir, `dest = "/tmp"`)
-	// Create empty state directory.
 	home := t.TempDir()
 	oldHome := os.Getenv("HOME")
 	if err := os.Setenv("HOME", home); err != nil {
@@ -1457,7 +1453,6 @@ func TestRunCmdVersion(t *testing.T) {
 func TestCmdInitInvalidConfig(t *testing.T) {
 	dir := setupTestDir(t)
 
-	// Write invalid TOML.
 	if err := os.WriteFile(filepath.Join(dir, "dotm.toml"), []byte("{{{invalid"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1653,7 +1648,6 @@ packages = ["vim"]
 			t.Errorf("status files pkgs: %v", err)
 		}
 	})
-	// Should show file status.
 	if !strings.Contains(out, "clean") && !strings.Contains(out, "missing") {
 		t.Errorf("output = %q, should show file status", out)
 	}
@@ -1706,7 +1700,6 @@ func TestCmdResetWithExistingState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create state file directly with prompt data.
 	absDir, _ := filepath.Abs(dir)
 	h := sha256.Sum256([]byte(absDir))
 	stateFileName := filepath.Join(statePath, fmt.Sprintf("%x.toml", h[:8]))
@@ -1718,7 +1711,6 @@ gpu = true
 		t.Fatal(err)
 	}
 
-	// Now reset should succeed.
 	out := captureStdout(t, func() {
 		err := runWithArgs([]string{"reset", "gpu"})
 		if err != nil {
@@ -1743,7 +1735,6 @@ func TestCmdResetAllWithExistingState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create state file directly с prompt data.
 	absDir, _ := filepath.Abs(dir)
 	h := sha256.Sum256([]byte(absDir))
 	stateFileName := filepath.Join(statePath, fmt.Sprintf("%x.toml", h[:8]))
@@ -1755,7 +1746,6 @@ gpu = true
 		t.Fatal(err)
 	}
 
-	// Now reset --all should succeed.
 	out := captureStdout(t, func() {
 		err := runWithArgs([]string{"reset", "--all"})
 		if err != nil {

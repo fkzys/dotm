@@ -140,9 +140,9 @@ dotm never auto-deletes orphans.
 ### How pkg management works
 
 1. `dotm apply pkgs` reads the config and loads the previous manifest
-2. For each package: runs `check` → if not installed, runs `install`
+2. For each package: runs `check` -> if not installed, runs `install`
 3. For each package in manifest but not in config: if still installed, runs `remove`
-4. For each service: runs `check` → if not enabled, runs `enable`
+4. For each service: runs `check` -> if not enabled, runs `enable`
 5. For each service in manifest but not in config: if still enabled, runs `disable`
 6. Saves new manifest to state
 
@@ -162,13 +162,13 @@ Permission tests (`internal/perms/`) need root for `chmod`/`chown` verification.
 Build: Go 1.24+.
 
 Go module dependencies:
-- `github.com/BurntSushi/toml` — TOML parsing
-- `gopkg.in/yaml.v3` — `fromYaml` template function
+- `github.com/BurntSushi/toml`
+- `gopkg.in/yaml.v3`, `fromYaml`
 
 External optional tools:
-- `sops` — if your templates call `output "sops" ...`
-- `diff` — used by `dotm diff`
-- `bash` — script execution
+- `sops`, if your templates call `output "sops" ...`
+- `diff`, used by `dotm diff`
+- `bash`, script execution
 
 ## License
 
