@@ -6,7 +6,7 @@ _dotm() {
 
     _arguments -C \
         '(- *)'{-h,--help}'[Show help]' \
-        '(- *)'{-V,--version}'[Show version]' \
+        '(- *)'{-v,-V,--version}'[Show version]' \
         '1:command:((
             init\:"Run prompts, create state cache"
             apply\:"Deploy files, symlinks, perms, scripts, packages, services"
@@ -27,12 +27,13 @@ _dotm() {
                 apply)
                     _arguments \
                         '(-n --dry-run)'{-n,--dry-run}'[Show what would happen without making changes]' \
+                        '--verbose[Print each action while applying]' \
                         '(-h --help)'{-h,--help}'[Show this help]' \
                         '*:scope:(files pkgs services --all)'
                     ;;
                 status)
                     _arguments \
-                        '(-v --verbose)'{-v,--verbose}'[Include clean files]' \
+                        '--verbose[Include clean files]' \
                         '(-q --quiet)'{-q,--quiet}'[Exit 1 if problems, no output]' \
                         '(-h --help)'{-h,--help}'[Show this help]' \
                         '*:scope:(files pkgs services --all)'

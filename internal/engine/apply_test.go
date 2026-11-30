@@ -1119,3 +1119,98 @@ func TestApplyPermsPlainFileIgnored(t *testing.T) {
 		t.Errorf("plain perms must be ignored: mode = %04o, want 0644", got)
 	}
 }
+
+// ─── Apply — verbose output ────────────────────────────────────────────────
+
+func TestApplyVerbosePrintsActions(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	cfgContent := `dest = "` + destDir + `"` + "\n" +
+		"[symlinks]\n\".config/editor\" = \"{{ .homeDir }}/.nix-profile/bin/nvim\"\n"
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(cfgContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, ".config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, ".config", "test.conf"), []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"), []byte(".config/** 0600 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+	eng.SetVerbose(true)
+
+	first := captureStdout(func() {
+		if err := eng.Apply(ScopeFiles); err != nil {
+			t.Fatalf("apply: %v", err)
+		}
+	})
+	for _, want := range []string{"mkdir ", "write ", "symlink ", "0600 -:- "} {
+		if !strings.Contains(first, want) {
+			t.Errorf("first apply output missing %q:\n%s", want, first)
+		}
+	}
+
+	second := captureStdout(func() {
+		if err := eng.Apply(ScopeFiles); err != nil {
+			t.Fatalf("second apply: %v", err)
+		}
+	})
+	for _, want := range []string{"unchanged ", "unchanged symlink "} {
+		if !strings.Contains(second, want) {
+			t.Errorf("second apply output missing %q:\n%s", want, second)
+		}
+	}
+	if strings.Contains(second, "write ") {
+		t.Errorf("second apply should not rewrite:\n%s", second)
+	}
+}
+
+func TestApplyNotVerboseIsQuiet(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"), []byte(`dest = "`+destDir+`"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, "etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "etc", "keep.conf"), []byte("k"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	eng, err := New(cfg, &prompt.State{Data: map[string]any{}, ScriptHashes: map[string]string{}}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	out := captureStdout(func() {
+		if err := eng.Apply(ScopeFiles); err != nil {
+			t.Fatalf("apply: %v", err)
+		}
+	})
+	if out != "" {
+		t.Errorf("non-verbose apply should print nothing, got:\n%s", out)
+	}
+}

@@ -13,11 +13,11 @@ dotm — declarative dotfiles, packages, and services manager
 
 **dotm** **init**
 
-**dotm** **apply** [**-n**|**--dry-run**]
+**dotm** **apply** [**-n**|**--dry-run**] [**--verbose**]
 
 **dotm** **diff**
 
-**dotm** **status** [**-v**|**--verbose**] [**-q**|**--quiet**]
+**dotm** **status** [**--verbose**] [**-q**|**--quiet**]
 
 **dotm** **reset** *NAME*...
 
@@ -25,7 +25,7 @@ dotm — declarative dotfiles, packages, and services manager
 
 **dotm** [**-h**|**--help**]
 
-**dotm** [**-V**|**--version**]
+**dotm** [**-v**|**-V**|**--version**]
 
 # DESCRIPTION
 
@@ -122,7 +122,7 @@ and services with zero hardcoded package managers or init systems.
     Packages report as **OK**, **MISSING**, or **OBSOLETE**.
     Services report as **ENABLED**, **DISABLED**, or **OBSOLETE**.
 
-    **-v**, **--verbose**
+    **--verbose**
     :   Include clean files in the output.
 
     **-q**, **--quiet**
@@ -143,8 +143,10 @@ and services with zero hardcoded package managers or init systems.
 **-h**, **--help**
 :   Show usage information and exit.
 
-**-V**, **--version**
-:   Print program name and version, then exit.
+**-v**, **-V**, **--version**
+:   Print program name and version, then exit. Recognized anywhere in the
+    command line, so **dotm status -v** prints the version instead of
+    running **status**.
 
 # CONFIGURATION
 
@@ -333,7 +335,11 @@ Check package status:
 
 Show all files including clean:
 
-    dotm status -v
+    dotm status --verbose
+
+Print each action while applying:
+
+    dotm apply --verbose
 
 Show everything:
 

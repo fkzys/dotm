@@ -36,6 +36,14 @@ func run() error {
 		return usageError()
 	}
 
+	for _, a := range args {
+		switch a {
+		case "-v", "-V", "--version":
+			cmdVersion()
+			return nil
+		}
+	}
+
 	cmd := args[0]
 	flags := args[1:]
 
@@ -127,10 +135,13 @@ func cmdApply(flags []string) error {
 	}
 
 	dryRun := false
+	verbose := false
 	for _, f := range flags {
 		switch f {
 		case "-n", "--dry-run":
 			dryRun = true
+		case "--verbose":
+			verbose = true
 		default:
 			return fmt.Errorf("unknown flag %q for apply", f)
 		}
@@ -145,6 +156,7 @@ func cmdApply(flags []string) error {
 	if err != nil {
 		return err
 	}
+	eng.SetVerbose(verbose)
 
 	if err := eng.Apply(scope); err != nil {
 		return err
@@ -192,7 +204,7 @@ func cmdStatus(flags []string) error {
 	quiet := false
 	for _, f := range flags {
 		switch f {
-		case "-v", "--verbose":
+		case "--verbose":
 			verbose = true
 		case "-q", "--quiet":
 			quiet = true
@@ -351,6 +363,7 @@ Commands:
   init       Run prompts interactively and create state cache
   apply      Apply files, symlinks, perms, and scripts
   apply -n   Dry run — show what would be done without writing
+  apply --verbose Print each action while applying
   apply pkgs  Apply only packages
   apply services Apply only services
   apply files Apply only files (same as default)
@@ -363,13 +376,15 @@ Commands:
   status pkgs Show only package status
   status services Show only service status
   status files Show only file sync state (same as default)
-  status -v  Show all files including clean ones
+  status --verbose Show all files including clean ones
   status -q  Exit 1 if any problems, no output
   status --all Show all statuses (files + pkgs + services)
   reset NAME Reset cached prompt value(s)
   reset --all Reset all cached values
   version    Print version and exit
   help       Show this help
+
+-v, -V, and --version print the version from anywhere in the command line.
 
 Scope words (files, pkgs, services) can be combined:
   status files pkgs    Show files and packages

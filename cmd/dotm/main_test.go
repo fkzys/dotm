@@ -109,10 +109,21 @@ func TestRunHelp(t *testing.T) {
 }
 
 func TestRunVersion(t *testing.T) {
-	for _, arg := range []string{"version", "--version", "-V"} {
-		t.Run(arg, func(t *testing.T) {
+	cases := [][]string{
+		{"version"},
+		{"--version"},
+		{"-V"},
+		{"-v"},
+		{"--version", "--help"},
+		{"-v", "status", "files"},
+		{"status", "-v"},
+		{"apply", "-v"},
+		{"reset", "-v", "name"},
+	}
+	for _, args := range cases {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			out := captureStdout(t, func() {
-				err := runWithArgs([]string{arg})
+				err := runWithArgs(args)
 				if err != nil {
 					t.Errorf("expected no error, got %v", err)
 				}
@@ -301,12 +312,29 @@ func TestStatusVerbose(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "dest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	captureStdout(t, func() {
-		err := runWithArgs([]string{"status", "-v"})
+	out := captureStdout(t, func() {
+		err := runWithArgs([]string{"status", "--verbose"})
 		if err != nil {
 			t.Errorf("expected no error, got %v", err)
 		}
 	})
+	if strings.HasPrefix(out, "dotm ") {
+		t.Errorf("--verbose must not print version, got %q", out)
+	}
+}
+
+func TestStatusShortVIsVersion(t *testing.T) {
+	dir := setupTestDir(t)
+
+	writeDotmToml(t, dir, `dest = "`+dir+`/dest"`)
+	out := captureStdout(t, func() {
+		if err := runWithArgs([]string{"status", "-v"}); err != nil {
+			t.Errorf("expected no error, got %v", err)
+		}
+	})
+	if !strings.HasPrefix(out, "dotm ") {
+		t.Errorf("status -v should print version, got %q", out)
+	}
 }
 
 func TestStatusVerboseLong(t *testing.T) {
@@ -397,6 +425,38 @@ func TestApplyDryRunLong(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(destDir, "test.conf")); err == nil {
 		t.Error("dry run should not write files")
+	}
+}
+
+func TestApplyVerbosePrintsWrites(t *testing.T) {
+	dir := setupTestDir(t)
+
+	destDir := filepath.Join(dir, "dest")
+	if err := os.MkdirAll(destDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeDotmToml(t, dir, `dest = "`+destDir+`"`)
+	filesDir := filepath.Join(dir, "files")
+	if err := os.MkdirAll(filesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "test.conf"), []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out := captureStdout(t, func() {
+		if err := runWithArgs([]string{"apply", "--verbose"}); err != nil {
+			t.Fatalf("expected no error, got %v", err)
+		}
+	})
+	if !strings.Contains(out, "write ") {
+		t.Errorf("apply --verbose should print writes, got %q", out)
+	}
+	if strings.HasPrefix(out, "dotm ") {
+		t.Errorf("apply --verbose must not print version, got %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(destDir, "test.conf")); err != nil {
+		t.Errorf("apply --verbose should still write files: %v", err)
 	}
 }
 

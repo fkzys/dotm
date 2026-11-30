@@ -84,6 +84,7 @@ By default, `apply`, `status`, and `diff` operate on files only. Add scope words
 dotm init
 dotm apply             # deploy everything but pkgs/services
 dotm apply -n          # dry run
+dotm apply --verbose   # print each action while applying
 dotm apply --all       # deploy files + packages + services
 dotm diff
 dotm diff pkgs
@@ -91,10 +92,12 @@ dotm diff services
 dotm status            # show sync state
 dotm status pkgs
 dotm status services
-dotm status -v         # include clean files
+dotm status --verbose  # include clean files
 dotm status -q         # exit 1 if problems exist, no output
 dotm help
 ```
+
+`-v`, `-V`, and `--version` print the version from anywhere in the command line, so `dotm status -v` prints the version rather than a verbose status.
 
 ### Example dry run
 

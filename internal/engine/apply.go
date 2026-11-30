@@ -40,6 +40,7 @@ type Engine struct {
 	filesDir  string
 	ig        *ignore.Ignore
 	dryRun    bool
+	verbose   bool
 	tmplCache map[string]*template.Template
 }
 
@@ -65,6 +66,11 @@ func New(cfg *config.Config, state *prompt.State, sourceDir string, dryRun bool)
 		ig:        ig,
 		dryRun:    dryRun,
 	}, nil
+}
+
+// SetVerbose enables per-action progress output during Apply.
+func (e *Engine) SetVerbose(v bool) {
+	e.verbose = v
 }
 
 // Apply walks files/, copies/renders to dest, creates symlinks,
@@ -274,6 +280,13 @@ func (e *Engine) walkAndWrite() ([]string, error) {
 			if e.dryRun {
 				fmt.Printf("mkdir %s\n", destPath)
 			} else {
+				if e.verbose {
+					if _, statErr := os.Stat(destPath); statErr == nil {
+						fmt.Printf("unchanged dir %s\n", destPath)
+					} else {
+						fmt.Printf("mkdir %s\n", destPath)
+					}
+				}
 				if err := os.MkdirAll(destPath, 0o755); err != nil {
 					return err
 				}
@@ -300,8 +313,15 @@ func (e *Engine) walkAndWrite() ([]string, error) {
 		// Skip write if content is identical.
 		existing, err := os.ReadFile(destPath)
 		if err == nil && bytes.Equal(existing, content) {
+			if e.verbose {
+				fmt.Printf("unchanged %s\n", destPath)
+			}
 			written = append(written, destPath)
 			return nil
+		}
+
+		if e.verbose {
+			fmt.Printf("write %s (%d bytes)\n", destPath, len(content))
 		}
 
 		// Write with restrictive permissions initially.
@@ -360,6 +380,9 @@ func (e *Engine) applySymlinks() error {
 			if existing.Mode()&os.ModeSymlink != 0 {
 				current, err := os.Readlink(linkPath)
 				if err == nil && current == targetStr {
+					if e.verbose {
+						fmt.Printf("unchanged symlink %s -> %s\n", linkPath, targetStr)
+					}
 					continue
 				}
 			}
@@ -368,6 +391,9 @@ func (e *Engine) applySymlinks() error {
 			}
 		}
 
+		if e.verbose {
+			fmt.Printf("symlink %s -> %s\n", linkPath, targetStr)
+		}
 		if err := os.Symlink(targetStr, linkPath); err != nil {
 			return fmt.Errorf("symlink %s -> %s: %w", linkPath, targetStr, err)
 		}
@@ -402,6 +428,12 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 	actions := perms.ComputeActions(rules, e.permTargets(rules, writtenPaths), e.cfg.Dest, nil)
 	if len(actions) == 0 {
 		return nil
+	}
+
+	if e.verbose && !e.dryRun {
+		for _, a := range actions {
+			fmt.Println(perms.FormatAction(a))
+		}
 	}
 
 	ok, errors := perms.ApplyActions(actions, e.dryRun)
@@ -460,6 +492,10 @@ func (e *Engine) runScripts() error {
 		if e.dryRun {
 			fmt.Printf("run %s\n", sc.Path)
 			continue
+		}
+
+		if e.verbose {
+			fmt.Printf("run %s\n", sc.Path)
 		}
 
 		if err := execScript(content, e.cfg.Shell); err != nil {

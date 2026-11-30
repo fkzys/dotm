@@ -8,10 +8,11 @@ dotm \[em] declarative dotfiles, packages, and services manager
 \f[B]dotm\f[R] \f[B]init\f[R]
 .PP
 \f[B]dotm\f[R] \f[B]apply\f[R] [\f[B]\-n\f[R]|\f[B]\[en]dry\-run\f[R]]
+[\f[B]\[en]verbose\f[R]]
 .PP
 \f[B]dotm\f[R] \f[B]diff\f[R]
 .PP
-\f[B]dotm\f[R] \f[B]status\f[R] [\f[B]\-v\f[R]|\f[B]\[en]verbose\f[R]]
+\f[B]dotm\f[R] \f[B]status\f[R] [\f[B]\[en]verbose\f[R]]
 [\f[B]\-q\f[R]|\f[B]\[en]quiet\f[R]]
 .PP
 \f[B]dotm\f[R] \f[B]reset\f[R] \f[I]NAME\f[R]\&...
@@ -20,7 +21,7 @@ dotm \[em] declarative dotfiles, packages, and services manager
 .PP
 \f[B]dotm\f[R] [\f[B]\-h\f[R]|\f[B]\[en]help\f[R]]
 .PP
-\f[B]dotm\f[R] [\f[B]\-V\f[R]|\f[B]\[en]version\f[R]]
+\f[B]dotm\f[R] [\f[B]\-v\f[R]|\f[B]\-V\f[R]|\f[B]\[en]version\f[R]]
 .SH DESCRIPTION
 \f[B]dotm\f[R] is a declarative dotfiles, packages, and services
 manager.
@@ -69,6 +70,10 @@ Apply everything (files + pkgs + services).
 .TP
 \f[B]\-n\f[R], \f[B]\[en]dry\-run\f[R]
 Show what would happen without making any changes.
+.TP
+\f[B]\[en]verbose\f[R]
+Print each action while applying: mkdir, write, unchanged, symlink,
+permissions, scripts.
 .RE
 .TP
 \f[B]diff\f[R]
@@ -126,7 +131,7 @@ Packages report as \f[B]OK\f[R], \f[B]MISSING\f[R], or
 Services report as \f[B]ENABLED\f[R], \f[B]DISABLED\f[R], or
 \f[B]OBSOLETE\f[R].
 .TP
-\f[B]\-v\f[R], \f[B]\[en]verbose\f[R]
+\f[B]\[en]verbose\f[R]
 Include clean files in the output.
 .TP
 \f[B]\-q\f[R], \f[B]\[en]quiet\f[R]
@@ -150,8 +155,10 @@ Reset all cached values.
 \f[B]\-h\f[R], \f[B]\[en]help\f[R]
 Show usage information and exit.
 .TP
-\f[B]\-V\f[R], \f[B]\[en]version\f[R]
+\f[B]\-v\f[R], \f[B]\-V\f[R], \f[B]\[en]version\f[R]
 Print program name and version, then exit.
+Recognized anywhere in the command line, so \f[B]dotm status \-v\f[R]
+prints the version instead of running \f[B]status\f[R].
 .SH CONFIGURATION
 Create \f[B]dotm.toml\f[R] in your dotfiles repository.
 .IP
@@ -350,7 +357,13 @@ dotm status pkgs
 Show all files including clean:
 .IP
 .EX
-dotm status \-v
+dotm status \[en]verbose
+.EE
+.PP
+Print each action while applying:
+.IP
+.EX
+dotm apply \[en]verbose
 .EE
 .PP
 Show everything:

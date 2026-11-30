@@ -112,19 +112,7 @@ func ApplyActions(actions []PermAction, dryRun bool) (bool, []string) {
 
 	for _, a := range actions {
 		if dryRun {
-			modeStr := "-"
-			if a.Mode >= 0 {
-				modeStr = fmt.Sprintf("%04o", a.Mode)
-			}
-			ownerStr := a.Owner
-			if ownerStr == "" {
-				ownerStr = "-"
-			}
-			groupStr := a.Group
-			if groupStr == "" {
-				groupStr = "-"
-			}
-			fmt.Printf("%s %s:%s %s\n", modeStr, ownerStr, groupStr, a.Path)
+			fmt.Println(FormatAction(a))
 			continue
 		}
 
@@ -163,6 +151,24 @@ func ApplyActions(actions []PermAction, dryRun bool) (bool, []string) {
 	}
 
 	return len(errors) == 0, errors
+}
+
+// FormatAction renders an action as "mode owner:group path",
+// with - for attributes that are left unchanged.
+func FormatAction(a PermAction) string {
+	modeStr := "-"
+	if a.Mode >= 0 {
+		modeStr = fmt.Sprintf("%04o", a.Mode)
+	}
+	ownerStr := a.Owner
+	if ownerStr == "" {
+		ownerStr = "-"
+	}
+	groupStr := a.Group
+	if groupStr == "" {
+		groupStr = "-"
+	}
+	return fmt.Sprintf("%s %s:%s %s", modeStr, ownerStr, groupStr, a.Path)
 }
 
 func isDir(path string) bool {
