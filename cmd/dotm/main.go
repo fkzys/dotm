@@ -358,29 +358,29 @@ Usage:
   dotm <command> [flags]
 
 Commands:
-  init       Run prompts interactively and create state cache
-  apply      Apply files, symlinks, perms, and scripts
-  apply -n   Dry run — show what would be done without writing
-  apply --verbose Print each action while applying
-  apply pkgs  Apply only packages
-  apply services Apply only services
-  apply files Apply only files (same as default)
-  apply --all Apply everything (files + pkgs + services)
-  diff       Show unified diff between source and dest
-  diff pkgs  Show packages that would be installed/removed
-  diff services Show services that would be enabled/disabled
-  diff --all Show all diffs (files + pkgs + services)
-  status     Show sync state of managed files
-  status pkgs Show only package status
-  status services Show only service status
-  status files Show only file sync state (same as default)
+  init             Run prompts interactively and create state cache
+  apply            Apply files, symlinks, perms, and scripts
+  apply -n         Dry run — show what would be done without writing
+  apply --verbose  Print each action while applying
+  apply pkgs       Apply only packages
+  apply services   Apply only services
+  apply files      Apply only files (same as default)
+  apply --all      Apply everything (files + pkgs + services)
+  diff             Show unified diff between source and dest
+  diff pkgs        Show packages that would be installed/removed
+  diff services    Show services that would be enabled/disabled
+  diff --all       Show all diffs (files + pkgs + services)
+  status           Show sync state of managed files
+  status pkgs      Show only package status
+  status services  Show only service status
+  status files     Show only file sync state (same as default)
   status --verbose Show all files including clean ones
-  status -q  Exit 1 if any problems, no output
-  status --all Show all statuses (files + pkgs + services)
-  reset NAME Reset cached prompt value(s)
-  reset --all Reset all cached values
-  version    Print version and exit
-  help       Show this help
+  status -q        Exit 1 if any problems, no output
+  status --all     Show all statuses (files + pkgs + services)
+  reset NAME       Reset cached prompt value(s)
+  reset --all      Reset all cached values
+  version          Print version and exit
+  help             Show this help
 
 -v, -V, and --version print the version from anywhere in the command line.
 
