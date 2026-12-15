@@ -483,6 +483,9 @@ func TestBuildData(t *testing.T) {
 	if data["laptop"] != true {
 		t.Errorf("laptop = %v, want true", data["laptop"])
 	}
+	if data["never"] != false {
+		t.Errorf("never = %v, want false", data["never"])
+	}
 	if data["homeDir"] == "" {
 		t.Error("homeDir should not be empty")
 	}

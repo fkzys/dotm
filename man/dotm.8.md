@@ -199,6 +199,7 @@ trigger = "on_change"
 | **{{ .hostname }}** | System hostname |
 | **{{ .username }}** | Current user |
 | **{{ .sourceDir }}** | Absolute path to dotfiles repo |
+| **{{ .never }}** | Always **false**; use to disable an entry without deleting it |
 
 ## Custom template functions
 

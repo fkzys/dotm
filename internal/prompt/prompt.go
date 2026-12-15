@@ -230,7 +230,7 @@ func askString(scanner *bufio.Scanner, w io.Writer, question string) (string, er
 // BuildData merges prompt data with built-in variables to create
 // the template context.
 func BuildData(s *State, sourceDir string) (map[string]any, error) {
-	data := make(map[string]any, len(s.Data)+4)
+	data := make(map[string]any, len(s.Data)+5)
 
 	for k, v := range s.Data {
 		data[k] = coerceValue(v)
@@ -254,6 +254,9 @@ func BuildData(s *State, sourceDir string) (map[string]any, error) {
 		return nil, fmt.Errorf("abs path %s: %w", sourceDir, err)
 	}
 	data["sourceDir"] = abs
+
+	// Constant false for disabled entries that should stay in templates.
+	data["never"] = false
 
 	return data, nil
 }

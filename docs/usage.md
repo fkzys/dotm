@@ -112,8 +112,20 @@ Scripts are executed with `bash`. `on_change` tracks content hash in state — i
 | `{{ .hostname }}` | System hostname |
 | `{{ .username }}` | Current user |
 | `{{ .sourceDir }}` | Absolute path to dotfiles repo |
+| `{{ .never }}` | Always `false`; use to disable an entry without deleting it |
 
 Prompt values are available by name: `{{ .use_nvidia }}`, `{{ .git_email }}`.
+
+### Disabling entries
+
+Wrap a package or file entry in `{{ if .never }}` to disable it while keeping it in place:
+
+```toml
+[pacman]
+packages = [
+    "{{ if .never }}some-package{{ end }}",
+]
+```
 
 ### Custom functions
 
