@@ -204,15 +204,16 @@ root/**                0600   root   root
 ```
 
 `[settings]` holds default modes for every deployed path before `[perms]` rules are matched, so omitted keys still get `dirs=0755` and `files=0644`.\
-`[settings]` also accepts `owner` and `group`, while rules in `[perms]` override those defaults and a `-` field leaves the attribute unchanged.\
-Legacy files without section headers are treated as `[perms]` rules.
+`[settings]` also accepts `owner` and `group`, while rules in `[perms]` override those defaults and a `-` field suppresses that change.\
+Legacy files without section headers only apply matching rules, except under `dest = "/"` where defaults also apply to unmatched paths.
 
 Glob patterns support `*`, `?`, `**`, and rules are evaluated top-to-bottom so the last match wins.\
-Directory rules with a trailing `/` only match directories, while file rules only match files.
+Directory rules with a trailing `/` only match directories, while file rules only match files.\
+Patterns must stay inside `dest`, so absolute patterns and `..` segments are rejected.
 
 Owner and group accept either a name such as `root` or `polkitd` or a numeric id such as `10001`, so a service account without a passwd entry can still be referenced.\
 When `dest = "/"`, the default owner is `root` unless `[settings]` sets `owner`.\
-Root-level directories under `dest = "/"` keep their existing mode unless a rule explicitly matches them.
+Root-level directories under `dest = "/"` are left untouched unless a rule explicitly matches them.
 
 `perms.tmpl` is rendered as a Go template before parsing, so rules can be conditional like `ignore.tmpl`:
 
@@ -225,7 +226,8 @@ opt/news_bot/                  0700  10001  10001
 ```
 
 Rules whose pattern contains no glob characters such as `*` or `?` also apply to an **existing** path under `dest` that dotm does not deploy itself, for example a directory created by a package.\
-Glob rules only ever touch deployed paths.
+Glob rules only ever touch deployed paths.\
+Symlink targets are skipped, so permission changes do not follow links.
 
 Files are initially written with `0o600` to prevent a window where sensitive files are world-readable, then lifted to the configured defaults and rules once the apply completes.
 

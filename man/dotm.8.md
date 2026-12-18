@@ -245,15 +245,17 @@ etc/security/**        0600   root   root
 ```
 
 **[settings]** sets defaults for every deployed path before rules apply, so omitted settings fall back to **dirs=0755** and **files=0644**, while **owner** and **group** are also accepted.\
-Rules in **[perms]** override the defaults and **-** leaves that attribute unchanged, while legacy files without sections are treated as **[perms]** rules.
+Rules in **[perms]** override the defaults and **-** suppresses that change, while legacy files without sections only apply matching rules unless **dest = "/"**.
 
 Trailing **/** matches directories only, while no trailing **/** matches files only.\
-**-** means don't change that attribute and the last matching rule wins.
+**-** means don't change that attribute and the last matching rule wins.\
+Patterns must stay inside **dest**, so absolute patterns and **..** segments are rejected.
 
 Owner and group accept a name or a numeric id, so a service account without a passwd entry can still be referenced.\
 When **dest = "/"**, the default owner is **root** unless set in **[settings]**.\
-Root-level directories under **dest = "/"** keep their existing mode unless a rule explicitly matches them.\
-Files are initially written with **0600** to prevent a window where sensitive files are world-readable, then lifted to the configured defaults and rules once apply completes.
+Root-level directories under **dest = "/"** are left untouched unless a rule explicitly matches them.\
+Files are initially written with **0600** to prevent a window where sensitive files are world-readable, then lifted to the configured defaults and rules once apply completes.\
+Symlink targets are skipped, so permission changes do not follow links.
 
 ## Package and service management
 

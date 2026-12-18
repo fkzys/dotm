@@ -1269,7 +1269,7 @@ func TestApplyPermsDefaultSettingsWithRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"),
-		[]byte("secret.conf 0600 - -\n"), 0o644); err != nil {
+		[]byte("[perms]\nsecret.conf 0600 - -\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1341,10 +1341,189 @@ func TestApplyPermsDestRootDefaultsOwnerRoot(t *testing.T) {
 	if !strings.Contains(out, "0644 root:- /tmp/dotm-owner-test.conf") {
 		t.Errorf("missing root-owned file action in output:\n%s", out)
 	}
-	if strings.Contains(out, "0755 root:- /tmp\n") {
-		t.Errorf("root-level directory /tmp must not get default mode action:\n%s", out)
+	if strings.Contains(out, "root:- /tmp\n") {
+		t.Errorf("root-level directory /tmp must be left untouched:\n%s", out)
 	}
-	if !strings.Contains(out, "- root:- /tmp\n") {
-		t.Errorf("root-level directory /tmp should keep mode and default owner:\n%s", out)
+}
+
+func TestApplyPermsLegacyRulesLeaveUnmatchedUntouched(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"),
+		[]byte(`dest = "`+destDir+`"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "plain.conf"), []byte("plain"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "secret.conf"), []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"),
+		[]byte("secret.conf 0640 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	eng, err := New(cfg, &prompt.State{
+		Data:         map[string]any{},
+		ScriptHashes: map[string]string{},
+	}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+	if err := eng.Apply(ScopeFiles); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	info, err := os.Stat(filepath.Join(destDir, "plain.conf"))
+	if err != nil {
+		t.Fatalf("stat plain.conf: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("unmatched file mode = %04o, want 0600", got)
+	}
+	info, err = os.Stat(filepath.Join(destDir, "secret.conf"))
+	if err != nil {
+		t.Fatalf("stat secret.conf: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o640 {
+		t.Errorf("matched file mode = %04o, want 0640", got)
+	}
+}
+
+func TestApplyPermsLegacyRulesAtRootUseDefaults(t *testing.T) {
+	sourceDir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"),
+		[]byte(`dest = "/"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	filesDir := filepath.Join(sourceDir, "files")
+	if err := os.MkdirAll(filepath.Join(filesDir, "tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "tmp", "plain.conf"),
+		[]byte("plain"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filesDir, "tmp", "secret.conf"),
+		[]byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"),
+		[]byte("tmp/secret.conf 0640 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	eng, err := New(cfg, &prompt.State{
+		Data:         map[string]any{},
+		ScriptHashes: map[string]string{},
+	}, sourceDir, true)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+
+	out := captureStdout(func() {
+		if err := eng.Apply(ScopeFiles); err != nil {
+			t.Fatalf("apply dry run: %v", err)
+		}
+	})
+	if !strings.Contains(out, "0644 root:- /tmp/plain.conf") {
+		t.Errorf("unmatched root file must get default mode and owner:\n%s", out)
+	}
+	if !strings.Contains(out, "0640 -:- /tmp/secret.conf") {
+		t.Errorf("matched root file must keep rule mode and skip owner:\n%s", out)
+	}
+	if strings.Contains(out, "root:- /tmp\n") {
+		t.Errorf("root-level directory /tmp must be left untouched:\n%s", out)
+	}
+}
+
+func TestApplyPermsRejectsParentTraversalRule(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"),
+		[]byte(`dest = "`+destDir+`"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"),
+		[]byte("../outside.conf 0600 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	eng, err := New(cfg, &prompt.State{
+		Data:         map[string]any{},
+		ScriptHashes: map[string]string{},
+	}, sourceDir, true)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+	if err := eng.Apply(ScopeFiles); err == nil || !strings.Contains(err.Error(), "pattern") {
+		t.Fatalf("expected parent traversal error, got %v", err)
+	}
+}
+
+func TestApplyPermsLiteralRuleSkipsSymlink(t *testing.T) {
+	sourceDir := t.TempDir()
+	destDir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(sourceDir, "dotm.toml"),
+		[]byte(`dest = "`+destDir+`"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(destDir, "target.conf")
+	if err := os.WriteFile(target, []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(destDir, "link.conf")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "perms.tmpl"),
+		[]byte("link.conf 0600 - -\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(sourceDir, "dotm.toml"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	eng, err := New(cfg, &prompt.State{
+		Data:         map[string]any{},
+		ScriptHashes: map[string]string{},
+	}, sourceDir, false)
+	if err != nil {
+		t.Fatalf("new engine: %v", err)
+	}
+	if err := eng.Apply(ScopeFiles); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("stat target: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o644 {
+		t.Errorf("symlink target mode = %04o, want 0644", got)
 	}
 }

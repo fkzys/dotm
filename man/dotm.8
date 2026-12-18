@@ -280,9 +280,9 @@ accepted.
 .PD 0
 .P
 .PD
-Rules in \f[B][perms]\f[R] override the defaults and \f[B]\-\f[R] leaves
-that attribute unchanged, while legacy files without sections are
-treated as \f[B][perms]\f[R] rules.
+Rules in \f[B][perms]\f[R] override the defaults and \f[B]\-\f[R]
+suppresses that change, while legacy files without sections only apply
+matching rules unless \f[B]dest = "/"\f[R].
 .PP
 Trailing \f[B]/\f[R] matches directories only, while no trailing
 \f[B]/\f[R] matches files only.
@@ -291,6 +291,11 @@ Trailing \f[B]/\f[R] matches directories only, while no trailing
 .PD
 \f[B]\-\f[R] means don\(cqt change that attribute and the last matching
 rule wins.
+.PD 0
+.P
+.PD
+Patterns must stay inside \f[B]dest\f[R], so absolute patterns and
+\f[B]..\f[R] segments are rejected.
 .PP
 Owner and group accept a name or a numeric id, so a service account
 without a passwd entry can still be referenced.
@@ -302,14 +307,18 @@ unless set in \f[B][settings]\f[R].
 .PD 0
 .P
 .PD
-Root\-level directories under \f[B]dest = \(lq/\(rq\f[R] keep their
-existing mode unless a rule explicitly matches them.
+Root\-level directories under \f[B]dest = \(lq/\(rq\f[R] are left
+untouched unless a rule explicitly matches them.
 .PD 0
 .P
 .PD
 Files are initially written with \f[B]0600\f[R] to prevent a window
 where sensitive files are world\-readable, then lifted to the configured
 defaults and rules once apply completes.
+.PD 0
+.P
+.PD
+Symlink targets are skipped, so permission changes do not follow links.
 .SS Package and service management
 Packages and services are managed via declarative \f[B]managers\f[R].
 A manager defines command templates for \f[B]check\f[R],

@@ -916,21 +916,76 @@ func TestComputeActionsWithDefaultsSkipsRootLevelDirs(t *testing.T) {
 	for _, a := range actions {
 		byPath[a.Path] = a
 	}
-	etc, ok := byPath["/etc"]
-	if !ok {
-		t.Fatal("root-level dir /etc action missing")
+	if _, ok := byPath["/etc"]; ok {
+		t.Error("root-level dir /etc must be left untouched")
 	}
-	assertEqual(t, "etc mode", etc.Mode, -1)
-	assertEqual(t, "etc owner", etc.Owner, "root")
-	root, ok := byPath["/root"]
-	if !ok {
-		t.Fatal("root-level dir /root action missing")
+	if _, ok := byPath["/root"]; ok {
+		t.Error("root-level dir /root must be left untouched")
 	}
-	assertEqual(t, "root mode", root.Mode, -1)
-	assertEqual(t, "root owner", root.Owner, "root")
 	assertEqual(t, "nested dir mode", byPath["/root/.config"].Mode, 0o755)
 	assertEqual(t, "file mode", byPath["/root/.zshrc"].Mode, 0o644)
 	assertEqual(t, "file owner", byPath["/root/.zshrc"].Owner, "root")
+}
+
+func TestComputeActionsWithDefaultsSkipFieldsSuppressDefaults(t *testing.T) {
+	settings := Settings{Dirs: "0700", Files: "0600", Owner: "root", Group: "root"}
+	rules, err := ParseRules("etc/secret.conf - - -\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := ComputeActionsWithDefaults(
+		rules, settings, []string{"/etc/secret.conf"}, "/",
+		func(_ string) bool { return false })
+	if len(actions) != 1 {
+		t.Fatalf("expected 1 action, got %d", len(actions))
+	}
+	assertEqual(t, "mode", actions[0].Mode, -1)
+	assertEqual(t, "owner", actions[0].Owner, "")
+	assertEqual(t, "group", actions[0].Group, "")
+}
+
+func TestComputeActionsRejectsEscapingTarget(t *testing.T) {
+	rules, err := ParseRules("** 0600 - -\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := ComputeActions(
+		rules, []string{"/dest/../outside.conf"}, "/dest",
+		func(_ string) bool { return false })
+	if len(actions) != 0 {
+		t.Fatalf("expected escaping target to be skipped, got %d actions", len(actions))
+	}
+}
+
+func TestComputeActionsSkipsSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target.conf")
+	if err := os.WriteFile(target, []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.conf")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+
+	rules, err := ParseRules("link.conf 0600 - -\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := ComputeActions(rules, []string{link}, dir, nil)
+	if len(actions) != 0 {
+		t.Fatalf("expected symlink target to be skipped, got %d actions", len(actions))
+	}
+
+	ok, errs := ApplyActions([]PermAction{{Path: link, Mode: 0o600}}, false)
+	if !ok {
+		t.Fatalf("ApplyActions returned errors: %v", errs)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "target mode", info.Mode().Perm(), os.FileMode(0o644))
 }
 
 func TestComputeActionsWithDefaultsExplicitRootDirRule(t *testing.T) {

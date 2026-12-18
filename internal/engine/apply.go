@@ -389,6 +389,7 @@ func (e *Engine) applySymlinks() error {
 func (e *Engine) applyPerms(writtenPaths []string) error {
 	settings := perms.DefaultSettings()
 	var rules []perms.PermRule
+	hasSections := false
 
 	content, found, err := e.loadPerms()
 	if err != nil {
@@ -401,14 +402,26 @@ func (e *Engine) applyPerms(writtenPaths []string) error {
 		}
 		settings = pf.Settings
 		rules = pf.Rules
+		hasSections = pf.HasSections
 	}
 
-	if filepath.Clean(e.cfg.Dest) == "/" && settings.Owner == "" {
+	destDir := e.cfg.Dest
+	if destDir != "" {
+		destDir = filepath.Clean(destDir)
+	}
+	if destDir == "/" && settings.Owner == "" {
 		settings.Owner = "root"
 	}
 
-	actions := perms.ComputeActionsWithDefaults(
-		rules, settings, e.permTargets(rules, writtenPaths), e.cfg.Dest, nil)
+	targets := e.permTargets(rules, writtenPaths)
+	applyDefaults := !found || hasSections || destDir == "/" || len(rules) == 0
+
+	var actions []perms.PermAction
+	if applyDefaults {
+		actions = perms.ComputeActionsWithDefaults(rules, settings, targets, destDir, nil)
+	} else {
+		actions = perms.ComputeActions(rules, targets, destDir, nil)
+	}
 	if len(actions) == 0 {
 		return nil
 	}
@@ -633,15 +646,15 @@ func (e *Engine) permTargets(rules []perms.PermRule, managed []string) []string 
 	}
 
 	for _, r := range rules {
-		if strings.ContainsAny(r.Pattern, "*?") {
+		if strings.ContainsAny(r.Pattern, "*?") || filepath.IsAbs(r.Pattern) {
 			continue
 		}
 		p := filepath.Join(e.cfg.Dest, r.Pattern)
-		if seen[p] {
+		if !pathWithinDest(e.cfg.Dest, p) || seen[p] {
 			continue
 		}
-		info, err := os.Stat(p)
-		if err != nil || info.IsDir() != r.DirOnly {
+		info, err := os.Lstat(p)
+		if err != nil || info.Mode()&os.ModeSymlink != 0 || info.IsDir() != r.DirOnly {
 			continue
 		}
 		seen[p] = true
@@ -649,4 +662,17 @@ func (e *Engine) permTargets(rules []perms.PermRule, managed []string) []string 
 	}
 
 	return targets
+}
+
+func pathWithinDest(dest, target string) bool {
+	if dest == "" {
+		return false
+	}
+	dest = filepath.Clean(dest)
+	target = filepath.Clean(target)
+	rel, err := filepath.Rel(dest, target)
+	if err != nil {
+		return false
+	}
+	return rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

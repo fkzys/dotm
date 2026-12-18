@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -62,17 +63,25 @@ func matchRule(matchers []ruleMatcher, rel string, dir bool) *PermRule {
 }
 
 func normalizeDest(destDir string) string {
-	if destDir == "/" {
-		return destDir
+	if destDir == "" {
+		return ""
 	}
-	return strings.TrimRight(destDir, "/")
-}
-
-func destPrefix(destDir string) string {
-	if destDir == "/" {
+	cleaned := filepath.Clean(destDir)
+	if cleaned == "/" {
 		return "/"
 	}
-	return destDir + "/"
+	return strings.TrimRight(cleaned, "/")
+}
+
+func relativePath(destDir, target string) (string, bool) {
+	if destDir == "" || target == destDir {
+		return "", false
+	}
+	rel, err := filepath.Rel(destDir, target)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
 }
 
 func parseRuleMode(modeStr string) int {
@@ -99,19 +108,18 @@ func ComputeActions(
 	}
 
 	destDir = normalizeDest(destDir)
-	prefix := destPrefix(destDir)
 	matchers := compileMatchers(rules)
 
 	var actions []PermAction
 
 	for _, target := range managedPaths {
-		if target == destDir {
+		if isSymlink(target) {
 			continue
 		}
-		if !strings.HasPrefix(target, prefix) {
+		rel, ok := relativePath(destDir, target)
+		if !ok {
 			continue
 		}
-		rel := target[len(prefix):]
 		dir := isDirFunc(target)
 
 		matched := matchRule(matchers, rel, dir)
@@ -133,7 +141,7 @@ func ComputeActions(
 
 // ComputeActionsWithDefaults applies settings defaults to managed paths and
 // overrides them with matching rules. Root-level directories under dest "/"
-// keep their existing permissions unless an explicit rule matches them.
+// are left untouched unless an explicit rule matches them.
 func ComputeActionsWithDefaults(
 	rules []PermRule,
 	settings Settings,
@@ -153,21 +161,24 @@ func ComputeActionsWithDefaults(
 	}
 
 	destDir = normalizeDest(destDir)
-	prefix := destPrefix(destDir)
 	matchers := compileMatchers(rules)
 
 	var actions []PermAction
 	for _, target := range managedPaths {
-		if target == destDir {
+		if isSymlink(target) {
 			continue
 		}
-		if !strings.HasPrefix(target, prefix) {
+		rel, ok := relativePath(destDir, target)
+		if !ok {
 			continue
 		}
-		rel := target[len(prefix):]
 		dir := isDirFunc(target)
 
 		matched := matchRule(matchers, rel, dir)
+		if matched == nil && destDir == "/" && dir && !strings.Contains(rel, "/") {
+			continue
+		}
+
 		modeStr := settings.Files
 		if dir {
 			modeStr = settings.Dirs
@@ -179,8 +190,6 @@ func ComputeActionsWithDefaults(
 			modeStr = matched.Mode
 			owner = matched.Owner
 			group = matched.Group
-		} else if destDir == "/" && dir && !strings.Contains(rel, "/") {
-			modeStr = ""
 		}
 
 		actions = append(actions, PermAction{
@@ -201,6 +210,9 @@ func ApplyActions(actions []PermAction, dryRun bool) (bool, []string) {
 	var errors []string
 
 	for _, a := range actions {
+		if isSymlink(a.Path) {
+			continue
+		}
 		if dryRun {
 			fmt.Println(FormatAction(a))
 			continue
@@ -262,11 +274,19 @@ func FormatAction(a PermAction) string {
 }
 
 func isDir(path string) bool {
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return false
 	}
 	return info.IsDir()
+}
+
+func isSymlink(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeSymlink != 0
 }
 
 // ResolveUID resolves an owner field to a numeric uid.

@@ -215,6 +215,7 @@ etc/** 0644 root root
 	assertEqual(t, "files", pf.Settings.Files, "0600")
 	assertEqual(t, "owner", pf.Settings.Owner, "root")
 	assertEqual(t, "group", pf.Settings.Group, "wheel")
+	assertEqual(t, "has sections", pf.HasSections, true)
 	if len(pf.Rules) != 2 {
 		t.Fatalf("expected 2 rules, got %d", len(pf.Rules))
 	}
@@ -272,4 +273,39 @@ func TestParseRulesIgnoresSettings(t *testing.T) {
 		t.Fatalf("expected 1 rule, got %d", len(rules))
 	}
 	assertEqual(t, "mode", rules[0].Mode, "0640")
+}
+
+func TestParseLegacyHasNoSections(t *testing.T) {
+	pf, err := Parse("etc/** 0644 root root\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "has sections", pf.HasSections, false)
+}
+
+func TestParseRulesRejectsUnsafePatterns(t *testing.T) {
+	contents := []string{
+		"../etc/passwd 0644 root root\n",
+		"etc/../../passwd 0644 root root\n",
+		"/etc/passwd 0644 root root\n",
+	}
+	for _, content := range contents {
+		_, err := ParseRules(content)
+		assertParseError(t, err, "pattern")
+	}
+}
+
+func TestParseSettingsRejectsEmptyOwner(t *testing.T) {
+	_, err := Parse("[settings]\nowner=\n")
+	assertParseError(t, err, "invalid owner")
+}
+
+func TestParseSettingsRejectsInvalidGroup(t *testing.T) {
+	_, err := Parse("[settings]\ngroup=root wheel\n")
+	assertParseError(t, err, "invalid group")
+}
+
+func TestParseRulesRejectsInvalidOwner(t *testing.T) {
+	_, err := ParseRules("etc/** 0644 bad/owner root\n")
+	assertParseError(t, err, "invalid owner")
 }

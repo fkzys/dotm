@@ -12,6 +12,7 @@ package perms
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -58,8 +59,9 @@ func DefaultSettings() Settings {
 
 // PermFile is parsed perms.tmpl content.
 type PermFile struct {
-	Settings Settings
-	Rules    []PermRule
+	Settings    Settings
+	Rules       []PermRule
+	HasSections bool
 }
 
 // Parse parses perms file content with optional [settings] and [perms] sections.
@@ -87,6 +89,7 @@ func Parse(content string) (PermFile, error) {
 			switch name {
 			case "settings", "perms":
 				section = name
+				pf.HasSections = true
 				continue
 			default:
 				return pf, &ParseError{
@@ -145,8 +148,14 @@ func parseSetting(s *Settings, lineNum int, line string) error {
 		}
 		s.Files = value
 	case "owner":
+		if err := validateIdentity(lineNum, "owner", value); err != nil {
+			return err
+		}
 		s.Owner = value
 	case "group":
+		if err := validateIdentity(lineNum, "group", value); err != nil {
+			return err
+		}
 		s.Group = value
 	default:
 		return &ParseError{
@@ -162,8 +171,36 @@ func validateMode(lineNum int, modeStr string) error {
 		return &ParseError{
 			LineNum: lineNum,
 			Message: fmt.Sprintf(
-				"invalid mode %q, expected 4-digit octal (e.g. 0644) or '-'",
+				"invalid mode %q, expected 4-digit octal such as 0644",
 				modeStr),
+		}
+	}
+	return nil
+}
+
+func validateIdentity(lineNum int, kind, value string) error {
+	if value == "" || strings.ContainsAny(value, " \t/") {
+		return &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf("invalid %s %q", kind, value),
+		}
+	}
+	return nil
+}
+
+func validatePattern(lineNum int, pattern string) error {
+	if filepath.IsAbs(pattern) {
+		return &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf("absolute pattern %q is not allowed", pattern),
+		}
+	}
+	for _, part := range strings.Split(pattern, "/") {
+		if part == ".." {
+			return &ParseError{
+				LineNum: lineNum,
+				Message: fmt.Sprintf("pattern %q must not contain '..'", pattern),
+			}
 		}
 	}
 	return nil
@@ -190,13 +227,19 @@ func parseRule(lineNum int, rawLine, line string) (PermRule, error) {
 		mode = modeStr
 	}
 
-	owner := ownerStr
-	if owner == "-" {
-		owner = ""
+	var owner string
+	if ownerStr != "-" {
+		if err := validateIdentity(lineNum, "owner", ownerStr); err != nil {
+			return PermRule{}, err
+		}
+		owner = ownerStr
 	}
-	group := groupStr
-	if group == "-" {
-		group = ""
+	var group string
+	if groupStr != "-" {
+		if err := validateIdentity(lineNum, "group", groupStr); err != nil {
+			return PermRule{}, err
+		}
+		group = groupStr
 	}
 
 	dirOnly := strings.HasSuffix(pattern, "/")
@@ -207,6 +250,9 @@ func parseRule(lineNum int, rawLine, line string) (PermRule, error) {
 			LineNum: lineNum,
 			Message: "empty pattern",
 		}
+	}
+	if err := validatePattern(lineNum, pattern); err != nil {
+		return PermRule{}, err
 	}
 
 	return PermRule{
