@@ -199,7 +199,7 @@ trigger = "on_change"
 | **{{ .hostname }}** | System hostname |
 | **{{ .username }}** | Current user |
 | **{{ .sourceDir }}** | Absolute path to dotfiles repo |
-| **{{ .never }}** | Always **false**; use to disable an entry without deleting it |
+| **{{ .never }}** | Always **false**, use to disable an entry without deleting it |
 
 ## Custom template functions
 
@@ -230,26 +230,30 @@ Patterns are matched against paths relative to **files/**. Supports
 
 ## Permissions
 
-The **perms.tmpl** file (rendered as template) defines permission
-rules for deployed files:
+Rendered as a template, **perms.tmpl** defines default modes and
+permission rules for deployed files:
 
 ```bash
+[settings]
+dirs=0755
+files=0644
+
+[perms]
 # pattern              mode   owner  group
-etc/**/                0755   root   root
-etc/**                 0644   root   root
 etc/security/          0700   root   root
+etc/security/**        0600   root   root
 ```
 
-Trailing **/** matches directories only. No trailing **/** matches files
-only. **-** means don't change that attribute. Last matching rule wins.
+**[settings]** sets defaults for every deployed path before rules apply, so omitted settings fall back to **dirs=0755** and **files=0644**, while **owner** and **group** are also accepted.\
+Rules in **[perms]** override the defaults and **-** leaves that attribute unchanged, while legacy files without sections are treated as **[perms]** rules.
 
-Owner and group accept a name or a numeric id. If no **perms.tmpl**
-file exists, all deployed files receive default **0644**
-permissions and directories receive **0755** after write. Files are
-initially written with **0600** to prevent a window where sensitive
-files are world-readable, then lifted to the defaults once the apply
-completes. Add a **perms.tmpl** file to override these defaults for
-specific paths.
+Trailing **/** matches directories only, while no trailing **/** matches files only.\
+**-** means don't change that attribute and the last matching rule wins.
+
+Owner and group accept a name or a numeric id, so a service account without a passwd entry can still be referenced.\
+When **dest = "/"**, the default owner is **root** unless set in **[settings]**.\
+Root-level directories under **dest = "/"** keep their existing mode unless a rule explicitly matches them.\
+Files are initially written with **0600** to prevent a window where sensitive files are world-readable, then lifted to the configured defaults and rules once apply completes.
 
 ## Package and service management
 

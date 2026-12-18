@@ -112,7 +112,7 @@ Scripts are executed with `bash`. `on_change` tracks content hash in state — i
 | `{{ .hostname }}` | System hostname |
 | `{{ .username }}` | Current user |
 | `{{ .sourceDir }}` | Absolute path to dotfiles repo |
-| `{{ .never }}` | Always `false`; use to disable an entry without deleting it |
+| `{{ .never }}` | Always `false`, use to disable an entry without deleting it |
 
 Prompt values are available by name: `{{ .use_nvidia }}`, `{{ .git_email }}`.
 
@@ -181,16 +181,18 @@ Patterns are matched against paths relative to `files/`. Supports `*`, `?`, `**`
 
 ## Permission management
 
-The `perms.tmpl` file sets mode, owner, and group on deployed files:
+The `perms.tmpl` file sets default modes and permission rules for deployed files:
 
-```bash
+```
+[settings]
+dirs=0755
+files=0644
+
+[perms]
 # pattern              mode   owner  group
 # Trailing / = directories only, no / = files only
 # - = don't change that attribute
 # Last matching rule wins
-
-etc/**/                0755   root   root
-etc/**                 0644   root   root
 
 etc/security/          0700   root   root
 etc/security/**        0600   root   root
@@ -201,10 +203,16 @@ root/**/               0700   root   root
 root/**                0600   root   root
 ```
 
-Glob patterns support `*`, `?`, `**`. Rules are evaluated top-to-bottom; last match wins.\
-Directory rules (trailing `/`) only match directories; file rules only match files.
+`[settings]` holds default modes for every deployed path before `[perms]` rules are matched, so omitted keys still get `dirs=0755` and `files=0644`.\
+`[settings]` also accepts `owner` and `group`, while rules in `[perms]` override those defaults and a `-` field leaves the attribute unchanged.\
+Legacy files without section headers are treated as `[perms]` rules.
 
-Owner and group accept either a name (`root`, `polkitd`) or a numeric id (`10001`), so a service account without a passwd entry can still be referenced.
+Glob patterns support `*`, `?`, `**`, and rules are evaluated top-to-bottom so the last match wins.\
+Directory rules with a trailing `/` only match directories, while file rules only match files.
+
+Owner and group accept either a name such as `root` or `polkitd` or a numeric id such as `10001`, so a service account without a passwd entry can still be referenced.\
+When `dest = "/"`, the default owner is `root` unless `[settings]` sets `owner`.\
+Root-level directories under `dest = "/"` keep their existing mode unless a rule explicitly matches them.
 
 `perms.tmpl` is rendered as a Go template before parsing, so rules can be conditional like `ignore.tmpl`:
 
@@ -216,12 +224,10 @@ etc/modprobe.d/10-nvidia.conf  0600  root  root
 opt/news_bot/                  0700  10001  10001
 ```
 
-Rules whose pattern contains no glob characters (`*`, `?`) also apply to an **existing** path under `dest` that dotm does not deploy itself — for example a directory created by a package. Glob rules only ever touch deployed paths.
+Rules whose pattern contains no glob characters such as `*` or `?` also apply to an **existing** path under `dest` that dotm does not deploy itself, for example a directory created by a package.\
+Glob rules only ever touch deployed paths.
 
-If no `perms.tmpl` file exists, all deployed files receive default `0o644` permissions and directories receive `0o755` after write.\
-The same defaults apply when `perms.tmpl` renders to zero rules.\
-Files are initially written with `0o600` to prevent a window where sensitive files are world-readable, then lifted to the defaults once the apply completes.\
-Add a `perms.tmpl` file to override these defaults for specific paths.
+Files are initially written with `0o600` to prevent a window where sensitive files are world-readable, then lifted to the configured defaults and rules once the apply completes.
 
 This is the primary reason dotm exists as a separate tool — managing `/etc` permissions correctly matters, and encoding `0640 root:polkitd` in a filename is not a serious approach.
 

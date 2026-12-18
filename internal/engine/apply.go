@@ -325,7 +325,7 @@ func (e *Engine) walkAndWrite() ([]string, error) {
 	return written, err
 }
 
-// Templates (.tmpl suffix) are rendered; other files are read as-is.
+// Templates with a .tmpl suffix are rendered while other files are read as-is.
 func (e *Engine) fileContent(srcPath, rel string) ([]byte, error) {
 	if strings.HasSuffix(rel, ".tmpl") {
 		return tmpl.RenderFile(srcPath, e.data)
@@ -387,27 +387,28 @@ func (e *Engine) applySymlinks() error {
 }
 
 func (e *Engine) applyPerms(writtenPaths []string) error {
+	settings := perms.DefaultSettings()
+	var rules []perms.PermRule
+
 	content, found, err := e.loadPerms()
 	if err != nil {
 		return err
 	}
-	if !found {
-		e.applyDefaultPerms(writtenPaths)
-		return nil
+	if found {
+		pf, parseErr := perms.Parse(string(content))
+		if parseErr != nil {
+			return fmt.Errorf("perms.tmpl: %w", parseErr)
+		}
+		settings = pf.Settings
+		rules = pf.Rules
 	}
 
-	rules, err := perms.ParseRules(string(content))
-	if err != nil {
-		return fmt.Errorf("perms.tmpl: %w", err)
-	}
-	if len(rules) == 0 {
-		// perms.tmpl can render to no rules; treat that like a missing
-		// file instead of leaving the 0o600 write mode in place.
-		e.applyDefaultPerms(writtenPaths)
-		return nil
+	if filepath.Clean(e.cfg.Dest) == "/" && settings.Owner == "" {
+		settings.Owner = "root"
 	}
 
-	actions := perms.ComputeActions(rules, e.permTargets(rules, writtenPaths), e.cfg.Dest, nil)
+	actions := perms.ComputeActionsWithDefaults(
+		rules, settings, e.permTargets(rules, writtenPaths), e.cfg.Dest, nil)
 	if len(actions) == 0 {
 		return nil
 	}
@@ -615,28 +616,6 @@ func isValidShell(shell string) bool {
 	}
 
 	return false
-}
-
-// applyDefaultPerms lifts written paths from the 0o600 write mode to
-// 0o644 for files and 0o755 for directories.
-func (e *Engine) applyDefaultPerms(writtenPaths []string) {
-	if e.dryRun {
-		return
-	}
-	for _, p := range writtenPaths {
-		info, err := os.Stat(p)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "WARN: cannot stat %s: %v\n", p, err)
-			continue
-		}
-		mode := os.FileMode(0o644)
-		if info.IsDir() {
-			mode = 0o755
-		}
-		if err := os.Chmod(p, mode); err != nil {
-			fmt.Fprintf(os.Stderr, "WARN: chmod %s: %v\n", p, err)
-		}
-	}
 }
 
 // permTargets returns the deployed paths plus any existing dest paths named

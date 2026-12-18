@@ -27,6 +27,65 @@ type PermAction struct {
 	Rule  *PermRule
 }
 
+type ruleMatcher struct {
+	rule  *PermRule
+	regex func(string) bool
+}
+
+func compileMatchers(rules []PermRule) []ruleMatcher {
+	matchers := make([]ruleMatcher, len(rules))
+	for i := range rules {
+		r := &rules[i]
+		pattern := r.Pattern
+		matchers[i] = ruleMatcher{
+			rule:  r,
+			regex: func(path string) bool { return MatchGlob(pattern, path) },
+		}
+	}
+	return matchers
+}
+
+func matchRule(matchers []ruleMatcher, rel string, dir bool) *PermRule {
+	var matched *PermRule
+	for _, m := range matchers {
+		if m.rule.DirOnly && !dir {
+			continue
+		}
+		if !m.rule.DirOnly && dir {
+			continue
+		}
+		if m.regex(rel) {
+			matched = m.rule
+		}
+	}
+	return matched
+}
+
+func normalizeDest(destDir string) string {
+	if destDir == "/" {
+		return destDir
+	}
+	return strings.TrimRight(destDir, "/")
+}
+
+func destPrefix(destDir string) string {
+	if destDir == "/" {
+		return "/"
+	}
+	return destDir + "/"
+}
+
+func parseRuleMode(modeStr string) int {
+	if modeStr == "" {
+		return -1
+	}
+	parsed, err := strconv.ParseInt(modeStr, 8, 32)
+	if err != nil {
+		return -1
+	}
+	return int(parsed)
+}
+
 // ComputeActions determines what permission changes to apply.
 // Last matching rule wins. isDirFunc is injectable for testing.
 func ComputeActions(
@@ -39,22 +98,9 @@ func ComputeActions(
 		isDirFunc = isDir
 	}
 
-	destDir = strings.TrimRight(destDir, "/")
-	prefix := destDir + "/"
-
-	type compiled struct {
-		rule  *PermRule
-		regex func(string) bool
-	}
-	matchers := make([]compiled, len(rules))
-	for i := range rules {
-		r := &rules[i]
-		pattern := r.Pattern
-		matchers[i] = compiled{
-			rule:  r,
-			regex: func(path string) bool { return MatchGlob(pattern, path) },
-		}
-	}
+	destDir = normalizeDest(destDir)
+	prefix := destPrefix(destDir)
+	matchers := compileMatchers(rules)
 
 	var actions []PermAction
 
@@ -68,35 +114,80 @@ func ComputeActions(
 		rel := target[len(prefix):]
 		dir := isDirFunc(target)
 
-		var matched *PermRule
-		for _, m := range matchers {
-			if m.rule.DirOnly && !dir {
-				continue
-			}
-			if !m.rule.DirOnly && dir {
-				continue
-			}
-			if m.regex(rel) {
-				matched = m.rule
-			}
-		}
-
+		matched := matchRule(matchers, rel, dir)
 		if matched == nil {
 			continue
 		}
 
-		mode := -1
-		if matched.Mode != "" {
-			if parsed, err := strconv.ParseInt(matched.Mode, 8, 32); err == nil {
-				mode = int(parsed)
-			}
+		actions = append(actions, PermAction{
+			Path:  target,
+			Mode:  parseRuleMode(matched.Mode),
+			Owner: matched.Owner,
+			Group: matched.Group,
+			Rule:  matched,
+		})
+	}
+
+	return actions
+}
+
+// ComputeActionsWithDefaults applies settings defaults to managed paths and
+// overrides them with matching rules. Root-level directories under dest "/"
+// keep their existing permissions unless an explicit rule matches them.
+func ComputeActionsWithDefaults(
+	rules []PermRule,
+	settings Settings,
+	managedPaths []string,
+	destDir string,
+	isDirFunc func(string) bool,
+) []PermAction {
+	if isDirFunc == nil {
+		isDirFunc = isDir
+	}
+
+	if settings.Dirs == "" {
+		settings.Dirs = DefaultDirMode
+	}
+	if settings.Files == "" {
+		settings.Files = DefaultFileMode
+	}
+
+	destDir = normalizeDest(destDir)
+	prefix := destPrefix(destDir)
+	matchers := compileMatchers(rules)
+
+	var actions []PermAction
+	for _, target := range managedPaths {
+		if target == destDir {
+			continue
+		}
+		if !strings.HasPrefix(target, prefix) {
+			continue
+		}
+		rel := target[len(prefix):]
+		dir := isDirFunc(target)
+
+		matched := matchRule(matchers, rel, dir)
+		modeStr := settings.Files
+		if dir {
+			modeStr = settings.Dirs
+		}
+		owner := settings.Owner
+		group := settings.Group
+
+		if matched != nil {
+			modeStr = matched.Mode
+			owner = matched.Owner
+			group = matched.Group
+		} else if destDir == "/" && dir && !strings.Contains(rel, "/") {
+			modeStr = ""
 		}
 
 		actions = append(actions, PermAction{
 			Path:  target,
-			Mode:  mode,
-			Owner: matched.Owner,
-			Group: matched.Group,
+			Mode:  parseRuleMode(modeStr),
+			Owner: owner,
+			Group: group,
 			Rule:  matched,
 		})
 	}
@@ -179,7 +270,7 @@ func isDir(path string) bool {
 }
 
 // ResolveUID resolves an owner field to a numeric uid.
-// A decimal number is used as-is; anything else is looked up as a user name.
+// A decimal number is used as-is, anything else is looked up as a user name.
 func ResolveUID(owner string) (int, error) {
 	if n, err := strconv.Atoi(owner); err == nil {
 		if n < 0 {
@@ -200,7 +291,7 @@ func ResolveUID(owner string) (int, error) {
 }
 
 // ResolveGID resolves a group field to a numeric gid.
-// A decimal number is used as-is; anything else is looked up as a group name.
+// A decimal number is used as-is, anything else is looked up as a group name.
 func ResolveGID(group string) (int, error) {
 	if n, err := strconv.Atoi(group); err == nil {
 		if n < 0 {

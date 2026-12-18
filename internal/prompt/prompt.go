@@ -262,7 +262,7 @@ func BuildData(s *State, sourceDir string) (map[string]any, error) {
 }
 
 // coerceValue fixes TOML decode artifacts.
-// TOML integers decode as int64; templates expect bool to stay bool.
+// TOML integers decode as int64, while templates expect bool to stay bool.
 // This is a safety net — normally values come from our own prompts.
 func coerceValue(v any) any {
 	switch val := v.(type) {

@@ -869,3 +869,78 @@ func TestResolveUIDNegative(t *testing.T) {
 		t.Fatal("expected error for negative uid")
 	}
 }
+
+func TestComputeActionsWithDefaultsUnmatchedPaths(t *testing.T) {
+	settings := Settings{Dirs: "0700", Files: "0600", Owner: "root"}
+	dirs := dirSet("/dest/sub")
+	actions := ComputeActionsWithDefaults(
+		nil, settings,
+		[]string{"/dest/sub", "/dest/sub/file.conf"}, "/dest", dirs)
+
+	byPath := make(map[string]PermAction)
+	for _, a := range actions {
+		byPath[a.Path] = a
+	}
+	assertEqual(t, "dir mode", byPath["/dest/sub"].Mode, 0o700)
+	assertEqual(t, "file mode", byPath["/dest/sub/file.conf"].Mode, 0o600)
+	assertEqual(t, "owner", byPath["/dest/sub/file.conf"].Owner, "root")
+}
+
+func TestComputeActionsWithDefaultsRuleOverrides(t *testing.T) {
+	settings := Settings{Dirs: "0700", Files: "0600", Owner: "root"}
+	rules, _ := ParseRules("etc/secret.conf 0640 - -\n")
+	actions := ComputeActionsWithDefaults(
+		rules, settings,
+		[]string{"/etc/secret.conf", "/etc/other.conf"}, "/",
+		func(_ string) bool { return false })
+
+	byPath := make(map[string]PermAction)
+	for _, a := range actions {
+		byPath[a.Path] = a
+	}
+	assertEqual(t, "override mode", byPath["/etc/secret.conf"].Mode, 0o640)
+	assertEqual(t, "skip owner", byPath["/etc/secret.conf"].Owner, "")
+	assertEqual(t, "default file mode", byPath["/etc/other.conf"].Mode, 0o600)
+	assertEqual(t, "default owner", byPath["/etc/other.conf"].Owner, "root")
+}
+
+func TestComputeActionsWithDefaultsSkipsRootLevelDirs(t *testing.T) {
+	settings := Settings{Dirs: "0755", Files: "0644", Owner: "root"}
+	dirs := dirSet("/etc", "/root", "/root/.config")
+	actions := ComputeActionsWithDefaults(
+		nil, settings,
+		[]string{"/etc", "/etc/test.conf", "/root", "/root/.config", "/root/.zshrc"},
+		"/", dirs)
+
+	byPath := make(map[string]PermAction)
+	for _, a := range actions {
+		byPath[a.Path] = a
+	}
+	etc, ok := byPath["/etc"]
+	if !ok {
+		t.Fatal("root-level dir /etc action missing")
+	}
+	assertEqual(t, "etc mode", etc.Mode, -1)
+	assertEqual(t, "etc owner", etc.Owner, "root")
+	root, ok := byPath["/root"]
+	if !ok {
+		t.Fatal("root-level dir /root action missing")
+	}
+	assertEqual(t, "root mode", root.Mode, -1)
+	assertEqual(t, "root owner", root.Owner, "root")
+	assertEqual(t, "nested dir mode", byPath["/root/.config"].Mode, 0o755)
+	assertEqual(t, "file mode", byPath["/root/.zshrc"].Mode, 0o644)
+	assertEqual(t, "file owner", byPath["/root/.zshrc"].Owner, "root")
+}
+
+func TestComputeActionsWithDefaultsExplicitRootDirRule(t *testing.T) {
+	settings := Settings{Dirs: "0755", Files: "0644", Owner: "root"}
+	rules, _ := ParseRules("root/ 0700 root root\n")
+	actions := ComputeActionsWithDefaults(
+		rules, settings, []string{"/root"}, "/",
+		func(_ string) bool { return true })
+	if len(actions) != 1 {
+		t.Fatalf("expected 1 action, got %d", len(actions))
+	}
+	assertEqual(t, "mode", actions[0].Mode, 0o700)
+}

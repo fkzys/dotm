@@ -195,3 +195,81 @@ func assertParseError(t *testing.T, err error, substr string) {
 		t.Errorf("error %q does not contain %q", pe.Error(), substr)
 	}
 }
+
+func TestParseSectionsAndSettings(t *testing.T) {
+	content := `[settings]
+dirs=0700
+files=0600
+owner=root
+group=wheel
+
+[perms]
+etc/**/ 0755 root root
+etc/** 0644 root root
+`
+	pf, err := Parse(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "dirs", pf.Settings.Dirs, "0700")
+	assertEqual(t, "files", pf.Settings.Files, "0600")
+	assertEqual(t, "owner", pf.Settings.Owner, "root")
+	assertEqual(t, "group", pf.Settings.Group, "wheel")
+	if len(pf.Rules) != 2 {
+		t.Fatalf("expected 2 rules, got %d", len(pf.Rules))
+	}
+	assertEqual(t, "rule line", pf.Rules[0].LineNum, 8)
+	assertEqual(t, "rule pattern", pf.Rules[0].Pattern, "etc/**")
+}
+
+func TestParseSettingsDefaults(t *testing.T) {
+	pf, err := Parse("[perms]\netc/** 0600 root root\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "dirs", pf.Settings.Dirs, DefaultDirMode)
+	assertEqual(t, "files", pf.Settings.Files, DefaultFileMode)
+	if len(pf.Rules) != 1 {
+		t.Fatalf("expected 1 rule, got %d", len(pf.Rules))
+	}
+}
+
+func TestParseSettingsSpacesAroundEquals(t *testing.T) {
+	pf, err := Parse("[settings]\ndirs = 0750\nfiles = 0640\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, "dirs", pf.Settings.Dirs, "0750")
+	assertEqual(t, "files", pf.Settings.Files, "0640")
+}
+
+func TestParseSettingsInvalidMode(t *testing.T) {
+	_, err := Parse("[settings]\ndirs=9999\n")
+	assertParseError(t, err, "invalid mode")
+}
+
+func TestParseSettingsInvalidLine(t *testing.T) {
+	_, err := Parse("[settings]\ndirs 0755\n")
+	assertParseError(t, err, "expected key=value")
+}
+
+func TestParseUnknownSetting(t *testing.T) {
+	_, err := Parse("[settings]\nunknown=0755\n")
+	assertParseError(t, err, "unknown setting")
+}
+
+func TestParseUnknownSection(t *testing.T) {
+	_, err := Parse("[other]\netc/** 0644 root root\n")
+	assertParseError(t, err, "unknown section")
+}
+
+func TestParseRulesIgnoresSettings(t *testing.T) {
+	rules, err := ParseRules("[settings]\nfiles=0600\n[perms]\netc/** 0640 root root\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rules) != 1 {
+		t.Fatalf("expected 1 rule, got %d", len(rules))
+	}
+	assertEqual(t, "mode", rules[0].Mode, "0640")
+}

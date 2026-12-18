@@ -36,18 +36,44 @@ func (e *ParseError) Error() string {
 	return fmt.Sprintf("line %d: %s", e.LineNum, e.Message)
 }
 
+const (
+	DefaultDirMode  = "0755"
+	DefaultFileMode = "0644"
+)
+
 var modeRe = regexp.MustCompile(`^0[0-7]{3}$`)
 
-// ParseRules parses a perms file content into a list of rules.
+// Settings holds default modes and ownership for deployed paths.
+type Settings struct {
+	Dirs  string
+	Files string
+	Owner string
+	Group string
+}
+
+// DefaultSettings returns fallback permission settings.
+func DefaultSettings() Settings {
+	return Settings{Dirs: DefaultDirMode, Files: DefaultFileMode}
+}
+
+// PermFile is parsed perms.tmpl content.
+type PermFile struct {
+	Settings Settings
+	Rules    []PermRule
+}
+
+// Parse parses perms file content with optional [settings] and [perms] sections.
+// Rules without a section are accepted for legacy files.
 //
-// Format per line:
+// Rule format per line:
 //
 //	<glob-pattern>  <mode|->  <owner|->  <group|->
 //
-// Pattern ending with / matches directories only; without — files only.
+// Pattern ending with / matches directories only, while a pattern without it matches files only.
 // - means "don't change this attribute".
-func ParseRules(content string) ([]PermRule, error) {
-	var rules []PermRule
+func Parse(content string) (PermFile, error) {
+	pf := PermFile{Settings: DefaultSettings()}
+	section := ""
 
 	for lineNum, rawLine := range strings.Split(content, "\n") {
 		lineNum++ // 1-based
@@ -56,59 +82,139 @@ func ParseRules(content string) ([]PermRule, error) {
 			continue
 		}
 
-		parts := strings.Fields(line)
-		if len(parts) != 4 {
-			return nil, &ParseError{
-				LineNum: lineNum,
-				Message: fmt.Sprintf(
-					"expected 4 fields (pattern mode owner group), got %d: %q",
-					len(parts), rawLine),
-			}
-		}
-
-		pattern, modeStr, ownerStr, groupStr := parts[0], parts[1], parts[2], parts[3]
-
-		var mode string
-		if modeStr != "-" {
-			if !modeRe.MatchString(modeStr) {
-				return nil, &ParseError{
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			name := strings.TrimSpace(line[1 : len(line)-1])
+			switch name {
+			case "settings", "perms":
+				section = name
+				continue
+			default:
+				return pf, &ParseError{
 					LineNum: lineNum,
-					Message: fmt.Sprintf(
-						"invalid mode %q, expected 4-digit octal (e.g. 0644) or '-'",
-						modeStr),
+					Message: fmt.Sprintf("unknown section %q", name),
 				}
 			}
-			mode = modeStr
 		}
 
-		owner := ownerStr
-		if owner == "-" {
-			owner = ""
-		}
-		group := groupStr
-		if group == "-" {
-			group = ""
-		}
-
-		dirOnly := strings.HasSuffix(pattern, "/")
-		pattern = strings.TrimRight(pattern, "/")
-
-		if pattern == "" {
-			return nil, &ParseError{
-				LineNum: lineNum,
-				Message: "empty pattern",
+		if section == "settings" {
+			if err := parseSetting(&pf.Settings, lineNum, line); err != nil {
+				return pf, err
 			}
+			continue
 		}
 
-		rules = append(rules, PermRule{
-			Pattern: pattern,
-			DirOnly: dirOnly,
-			Mode:    mode,
-			Owner:   owner,
-			Group:   group,
-			LineNum: lineNum,
-		})
+		rule, err := parseRule(lineNum, rawLine, line)
+		if err != nil {
+			return pf, err
+		}
+		pf.Rules = append(pf.Rules, rule)
 	}
 
-	return rules, nil
+	return pf, nil
+}
+
+// ParseRules parses perms file content into a list of rules.
+func ParseRules(content string) ([]PermRule, error) {
+	pf, err := Parse(content)
+	if err != nil {
+		return nil, err
+	}
+	return pf.Rules, nil
+}
+
+func parseSetting(s *Settings, lineNum int, line string) error {
+	key, value, ok := strings.Cut(line, "=")
+	if !ok {
+		return &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf("invalid setting %q, expected key=value", line),
+		}
+	}
+	key = strings.TrimSpace(key)
+	value = strings.TrimSpace(value)
+
+	switch key {
+	case "dirs":
+		if err := validateMode(lineNum, value); err != nil {
+			return err
+		}
+		s.Dirs = value
+	case "files":
+		if err := validateMode(lineNum, value); err != nil {
+			return err
+		}
+		s.Files = value
+	case "owner":
+		s.Owner = value
+	case "group":
+		s.Group = value
+	default:
+		return &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf("unknown setting %q", key),
+		}
+	}
+	return nil
+}
+
+func validateMode(lineNum int, modeStr string) error {
+	if !modeRe.MatchString(modeStr) {
+		return &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf(
+				"invalid mode %q, expected 4-digit octal (e.g. 0644) or '-'",
+				modeStr),
+		}
+	}
+	return nil
+}
+
+func parseRule(lineNum int, rawLine, line string) (PermRule, error) {
+	parts := strings.Fields(line)
+	if len(parts) != 4 {
+		return PermRule{}, &ParseError{
+			LineNum: lineNum,
+			Message: fmt.Sprintf(
+				"expected 4 fields (pattern mode owner group), got %d: %q",
+				len(parts), rawLine),
+		}
+	}
+
+	pattern, modeStr, ownerStr, groupStr := parts[0], parts[1], parts[2], parts[3]
+
+	var mode string
+	if modeStr != "-" {
+		if err := validateMode(lineNum, modeStr); err != nil {
+			return PermRule{}, err
+		}
+		mode = modeStr
+	}
+
+	owner := ownerStr
+	if owner == "-" {
+		owner = ""
+	}
+	group := groupStr
+	if group == "-" {
+		group = ""
+	}
+
+	dirOnly := strings.HasSuffix(pattern, "/")
+	pattern = strings.TrimRight(pattern, "/")
+
+	if pattern == "" {
+		return PermRule{}, &ParseError{
+			LineNum: lineNum,
+			Message: "empty pattern",
+		}
+	}
+
+	return PermRule{
+		Pattern: pattern,
+		DirOnly: dirOnly,
+		Mode:    mode,
+		Owner:   owner,
+		Group:   group,
+		LineNum: lineNum,
+	}, nil
 }
